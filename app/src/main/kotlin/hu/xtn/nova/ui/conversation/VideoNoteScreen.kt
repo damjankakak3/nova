@@ -52,9 +52,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import hu.xtn.nova.AccountSession
 import hu.xtn.nova.R
 import hu.xtn.nova.ui.LocalSession
+import hu.xtn.nova.ui.components.DarkSystemBars
 import hu.xtn.nova.ui.components.formatDuration
-import kotlinx.coroutines.delay
 import java.io.IOException
+import kotlinx.coroutines.delay
 
 private const val LONGEST_SECONDS = 60
 
@@ -62,6 +63,7 @@ private const val LONGEST_SECONDS = 60
 @SuppressLint("MissingPermission") // the attachment sheet asks for the camera and the microphone
 @Composable
 fun VideoNoteScreen(chatId: Long, onClose: () -> Unit) {
+    DarkSystemBars()
     val context = LocalContext.current
     val session = LocalSession.current
     val lifecycleOwner = LocalLifecycleOwner.current

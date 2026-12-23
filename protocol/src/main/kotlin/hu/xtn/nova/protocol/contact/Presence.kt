@@ -24,7 +24,7 @@ class PresenceReply(val sequence: Long, val isAccepted: Boolean, val people: Lis
                 Presence(
                     memberId = string(),
                     isOnline = u8() != 0,
-                    lastOnlineMs = u64().takeIf { it > 0 }?.times(1000),
+                    lastOnlineMs = time().takeIf { it > 0 },
                 )
             }
             PresenceReply(sequence = u32(), isAccepted = u8OrDefault() == 0, people)

@@ -62,17 +62,19 @@ import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.remoteFile
 import hu.xtn.nova.ui.LocalSession
 import hu.xtn.nova.ui.components.BackButton
+import hu.xtn.nova.ui.components.DarkSystemBars
 import hu.xtn.nova.ui.components.formatDateTime
 import hu.xtn.nova.ui.components.formatted
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.io.File
 
 private val ViewableTypes = listOf(MessageType.PHOTO, MessageType.VIDEO, MessageType.VIDEO_NOTE, MessageType.GIF)
 
 /** Shows a photo or video, and by swiping the others of the same chat. */
 @Composable
 fun MediaViewerScreen(messageId: Long, onBack: () -> Unit) {
+    DarkSystemBars()
     val session = LocalSession.current
     val media by produceState<List<Message>?>(null, messageId) {
         val dao = session.database.messages()

@@ -44,6 +44,7 @@ import hu.xtn.nova.ui.chats.ChatRow
 import hu.xtn.nova.ui.components.BackButton
 import hu.xtn.nova.ui.components.SectionTitle
 import hu.xtn.nova.ui.components.formatListTime
+import hu.xtn.nova.ui.components.formatted
 import hu.xtn.nova.ui.navigation.ConversationRoute
 import hu.xtn.nova.ui.navigation.SearchRoute
 import hu.xtn.nova.ui.people.PersonRow
@@ -136,9 +137,10 @@ private fun SearchScreen(chatId: Long?, navController: NavController) {
 @Composable
 private fun MessageRow(result: FoundMessage, query: String, onClick: () -> Unit) {
     val message = result.found.message
-    val match = message.text.indexOf(query, ignoreCase = true).coerceAtLeast(0)
+    val text = remember(message.text) { formatted(message.text).text }
+    val match = text.indexOf(query, ignoreCase = true).coerceAtLeast(0)
     // Long messages are cut so that the match can be seen.
-    val start = if (match > 60) message.text.lastIndexOf(' ', match - 30).coerceAtLeast(0) else 0
+    val start = if (match > 60) text.lastIndexOf(' ', match - 30).coerceAtLeast(0) else 0
     val accent = MaterialTheme.colorScheme.tertiary
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -158,7 +160,7 @@ private fun MessageRow(result: FoundMessage, query: String, onClick: () -> Unit)
         Text(
             buildAnnotatedString {
                 if (start > 0) append("…")
-                append(message.text.substring(start))
+                append(text.substring(start))
                 val shift = if (start > 0) 1 else 0
                 addStyle(SpanStyle(accent, fontWeight = FontWeight.Medium), match - start + shift, (match - start + shift + query.length).coerceAtMost(length))
             },
