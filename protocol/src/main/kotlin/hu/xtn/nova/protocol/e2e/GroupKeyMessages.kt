@@ -6,6 +6,7 @@ import hu.xtn.nova.protocol.crypto.randomBytes
 import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.ByteWriter
 import hu.xtn.nova.protocol.wire.Frame
+import hu.xtn.nova.protocol.wire.buildBytes
 import hu.xtn.nova.protocol.wire.frame
 import hu.xtn.nova.protocol.wire.requireSendable
 
@@ -33,7 +34,7 @@ class SealedGroupSecret private constructor(
         list32(members.entries) { (memberId, headers) -> string(memberId).keyHeaders(headers) }
         u8(0) // regular chat
         u32(timerSeconds.toLong())
-        emptyGroupAttributes()
+        groupAttributes()
         u16(0) // excluded members
     }.requireSendable()
 
@@ -61,17 +62,6 @@ class SealedGroupSecret private constructor(
         list32(members.entries) { (memberId, headers) -> string(memberId).keyHeaders(headers) }
     }.requireSendable()
 
-    /** The unencrypted group attributes, all unset: this kind of group keeps its name to itself. */
-    private fun ByteWriter.emptyGroupAttributes() {
-        string("").string("").string("") // name, filler, uri
-        u64(0).u64(0) // icon, background
-        string("") // tagline
-        u16(0) // tags
-        i32(0).i32(0) // location
-        string("") // country
-        u32(0).u32(0).u32(0) // type, community flags
-    }
-
     companion object {
         private const val MEMBER_ROLE = 1L
 
@@ -94,6 +84,20 @@ class SealedGroupSecret private constructor(
     }
 }
 
+/**
+ * The unencrypted attributes of a group, all unset but the icon. An encrypted group's name is never among
+ * them, because the server must not learn it.
+ */
+internal fun ByteWriter.groupAttributes(iconObjectId: Long = 0) {
+    string("").string("").string("") // name, filler, uri
+    u64(iconObjectId).u64(0) // icon, background
+    string("") // tagline
+    u16(0) // tags
+    i32(0).i32(0) // location
+    string("") // country
+    u32(0).u32(0).u32(0) // type, community flags
+}
+
 /** A group's secret as one member receives it from another. */
 class IncomingGroupSecret(
     /** The sender's session it was encrypted with. */
@@ -113,7 +117,28 @@ class IncomingGroupSecret(
 /** A change of an encrypted group's name, readable with the group's key. */
 class IncomingGroupName(private val clientId: Long, private val iv: Long, private val count: Long, private val sealed: Sealed) {
     fun open(key: GroupKey): Pair<GroupKey, String> = key.open(count) {
-        ByteReader(MessageCipher.open(it, sealed, (clientId shl 32) or iv)).string()
+        ByteReader(MessageCipher.open(it, sealed, nonce(clientId, iv))).string()
+    }
+}
+
+/** A new name for an encrypted group. [key] must be stored before the message that carries this is sent. */
+class SealedGroupName private constructor(
+    val key: GroupKey,
+    private val iv: Long,
+    private val count: Long,
+    private val sealed: Sealed,
+) {
+    internal fun write(writer: ByteWriter) {
+        writer.bytes32(sealed.ciphertext).u32(iv).u32(count).raw(sealed.tag)
+    }
+
+    companion object {
+        fun seal(name: String, clientId: Long, key: GroupKey): SealedGroupName {
+            val iv = ByteReader(randomBytes(4)).u32()
+            val step = key.advance()
+            val sealed = MessageCipher.seal(step.messageKey, buildBytes { string(name) }, nonce(clientId, iv))
+            return SealedGroupName(step.next, iv, step.count, sealed)
+        }
     }
 }
 
