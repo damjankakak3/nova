@@ -4,6 +4,7 @@ import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
 import hu.xtn.nova.protocol.wire.frame
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 
 private const val NO_ATTACHMENT = "{}"
 

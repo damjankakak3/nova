@@ -1,6 +1,7 @@
 package hu.xtn.nova.protocol.call
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 
 /** What the two ends of a one-to-one call tell each other through the server. */
 sealed interface CallSignal {

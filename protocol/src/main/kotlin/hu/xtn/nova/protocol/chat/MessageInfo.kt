@@ -150,11 +150,10 @@ internal data class TextRange(val end: Int, val memberId: String? = null, val st
 @Serializable
 internal data class ResentMessage(val token: Token, @SerialName("timestamp") val sentAtMs: Long = 0)
 
-/** [sequence] ties the options to their question. [mode] 1 is a quiz, which carries its text in [quizText]. */
+/** [mode] 1 is a quiz, which carries its text in [quizText]. */
 @Serializable
 internal data class PollInfo(
     val type: String = "",
-    @SerialName("parentSeq") val sequence: Long = 0,
     val tokens: List<Token>? = null,
     @SerialName("multiple") val allowsMultiple: Boolean? = null,
     @SerialName("groupID") val groupId: String = "",
@@ -162,7 +161,12 @@ internal data class PollInfo(
     val mode: Int = 0,
     @SerialName("quiz_text") val quizText: String? = null,
     val options: List<PollInfoOption>? = null,
-)
+) {
+    companion object {
+        const val QUESTION = "poll"
+        const val OPTION = "option"
+    }
+}
 
 @Serializable
 internal data class PollInfoOption(
@@ -242,19 +246,10 @@ internal data class CardAction(val parameters: CardActionParameters = CardAction
 @Serializable
 internal data class CardActionParameters(val url: String? = null)
 
-/** Statistics that clients send along with a message. Reactions and replies also name their target here. */
+/** Hints for the server about what a message belongs to. */
 @Serializable
 internal data class MediaExtra(
-    @SerialName("Emoticon_type") val emoticonType: String? = null,
-    @SerialName("Number_of_emoticons") val emoticonCount: Int? = null,
-    @SerialName("Emoticons_code") val emoticons: List<String>? = null,
     @SerialName("original_token") val originalToken: Long? = null,
-    @SerialName("media_duration") val durationSeconds: Long? = null,
-    @SerialName("size") val sizeMb: Double? = null,
-    @SerialName("reused_link") val isReusedLink: Boolean? = null,
-    @SerialName("original_size") val originalSizeMb: Double? = null,
-    @SerialName("orig_size") val originalSize: Long? = null,
-    @SerialName("poll_id") val pollId: Long? = null,
     @SerialName("is_question") val isQuestion: Int? = null,
 ) {
     fun encode(): String = if (this == MediaExtra()) "" else messageJson.encodeToString(serializer(), this)

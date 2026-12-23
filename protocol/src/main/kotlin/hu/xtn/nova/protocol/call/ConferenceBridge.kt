@@ -2,6 +2,7 @@ package hu.xtn.nova.protocol.call
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 
 /**
  * Builds what this device tells the conference bridge, the server that forwards the media of a group call.

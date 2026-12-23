@@ -1,0 +1,90 @@
+package hu.xtn.nova.protocol.chat
+
+import hu.xtn.nova.protocol.media.FileKind
+import hu.xtn.nova.protocol.media.MediaKey
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class MessageCodecTest {
+    private val encoder = MessageEncoder(ownMemberId = "me")
+    private val key = MediaKey(ByteArray(16) { 1 }, ByteArray(16) { 2 })
+
+    private fun file(name: String, kind: FileKind) =
+        RemoteFile(objectId = 7, key = key, name = name, size = 1234, kind = kind, hash = "hash")
+
+    private fun roundTrip(content: MessageContent, groupId: Long? = null) =
+        (decodeMessage(encoder.message(content, groupId)) as ChatAction.NewMessage).content
+
+    @Test
+    fun `every kind of content survives being sent`() {
+        val contents = listOf(
+            MessageContent.Text("hello @Anna and @all", listOf(Mention(6, 11, "anna"), Mention(16, 20))),
+            MessageContent.Photo(file("a.jpg", FileKind.PHOTO), "caption", 800, 600),
+            MessageContent.Video(file("a.mp4", FileKind.VIDEO), "caption", 12_345, 800, 600),
+            MessageContent.VideoNote(file("a.vptt", FileKind.VIDEO), 4_200),
+            MessageContent.Voice(file("a.m4a", FileKind.DOCUMENT), 4_200, listOf(0, 50, 100)),
+            MessageContent.Document(file("a.pdf", FileKind.DOCUMENT)),
+            MessageContent.Gif(file = file("a.gif", FileKind.DOCUMENT), width = 100, height = 50),
+            MessageContent.Gif(url = "https://example.com/a.gif", width = 100, height = 50),
+            MessageContent.Sticker(id = 40133, packId = 40100),
+            MessageContent.Sticker(id = 3, customPackId = "pack", url = "https://example.com/3.png"),
+            MessageContent.Location(47.4979123, -19.0402345, "Budapest"),
+            MessageContent.SharedContact("Anna", "+3610000000"),
+        )
+        for (content in contents) {
+            assertEquals(content, roundTrip(content))
+            assertEquals(content, roundTrip(content, groupId = 5))
+        }
+    }
+
+    @Test
+    fun `a poll carries the tokens of its options`() {
+        val poll = MessageContent.Poll("Lunch?", listOf(PollOption("Yes", -5), PollOption("No", 9)), allowsMultiple = true)
+        assertEquals(poll, roundTrip(poll, groupId = 5))
+        assertEquals(ChatAction.PollOptionPosted("Yes"), decodeMessage(encoder.pollOption("Yes", groupId = 5)))
+    }
+
+    @Test
+    fun `replies, forwards and resent messages keep their origin`() {
+        val quote = Quote(77, "anna", content = MessageContent.Text("question"))
+        val wire = encoder.message(
+            MessageContent.Text("answer"), groupId = 5, quote, isForwarded = true,
+            original = MessageEncoder.Original(token = 88, sentAtMs = 1000),
+        )
+        assertEquals("anna", wire.repliedMemberId)
+        val expected = ChatAction.NewMessage(MessageContent.Text("answer"), quote, isForwarded = true)
+        assertEquals(ChatAction.Resent(88, expected), decodeMessage(wire))
+    }
+
+    @Test
+    fun `edits and reactions name the message they change`() {
+        assertEquals(ChatAction.Edit(77, "new", emptyList()), decodeMessage(encoder.edit(77, "new", emptyList())))
+        val target = Quote(77, senderId = "", content = MessageContent.Text("hi"))
+        for (emoji in listOf("💜", "👍", "🦊", null)) {
+            assertEquals(ChatAction.React(77, emoji), decodeMessage(encoder.reaction(target, emoji, previous = "😮")))
+        }
+    }
+
+    @Test
+    fun `damaged metadata does not hide the message`() {
+        val wire = WireContent(text = "hi", info = """{"quote":{"token":"5","memberID":"anna"},"edit":3,"textMetaInfo":[{"start":0}]}""")
+        val action = decodeMessage(wire) as ChatAction.NewMessage
+        assertEquals(MessageContent.Text("hi"), action.content)
+        assertEquals(5, action.quote?.token)
+        assertTrue(decodeMessage(WireContent(text = "hi", info = "not json")) is ChatAction.NewMessage)
+    }
+
+    @Test
+    fun `tokens above the signed range are read`() {
+        val wire = WireContent(info = """{"edit":{"token":18446744073709551615}}""", text = "x")
+        assertEquals(ChatAction.Edit(-1, "x", emptyList()), decodeMessage(wire))
+    }
+
+    @Test
+    fun `old voice messages tell their length in seconds`() {
+        val voice = decodeMessage(WireContent(mediaType = 2, downloadId = "a", duration = 7)) as ChatAction.NewMessage
+        assertEquals(7000, (voice.content as MessageContent.Voice).durationMs)
+        assertEquals(FileKind.SPEEX_VOICE, (voice.content as MessageContent.Voice).file.kind)
+    }
+}
