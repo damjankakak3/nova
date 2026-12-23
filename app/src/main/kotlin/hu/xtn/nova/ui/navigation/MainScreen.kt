@@ -1,0 +1,82 @@
+package hu.xtn.nova.ui.navigation
+
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import hu.xtn.nova.R
+
+private class Tab(val route: Any, val label: Int, val icon: ImageVector)
+
+private val Tabs = listOf(
+    Tab(ChatsRoute, R.string.tab_chats, Icons.Rounded.ChatBubble),
+    Tab(CallsRoute, R.string.tab_calls, Icons.Rounded.Call),
+    Tab(ContactsRoute, R.string.tab_contacts, Icons.Rounded.Person),
+    Tab(SettingsRoute, R.string.tab_settings, Icons.Rounded.Settings),
+)
+
+@Composable
+fun MainScreen(navController: NavHostController = rememberNavController()) {
+    val destination = navController.currentBackStackEntryAsState().value?.destination
+    val currentTab = Tabs.firstOrNull { destination?.hasRoute(it.route::class) == true }
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Column {
+            NavHost(
+                navController,
+                startDestination = ChatsRoute,
+                modifier = Modifier.weight(1f)
+                    .then(if (currentTab != null) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
+                enterTransition = { fadeIn(tween(150)) },
+                exitTransition = { fadeOut(tween(100)) },
+            ) {
+                // Each feature adds its own screens here.
+            }
+            if (currentTab != null) TabBar(currentTab) { navController.openTab(it.route) }
+        }
+    }
+}
+
+@Composable
+private fun TabBar(current: Tab, onSelect: (Tab) -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Tabs.forEach { tab ->
+            NavigationBarItem(
+                selected = tab === current,
+                onClick = { onSelect(tab) },
+                icon = { Icon(tab.icon, null) },
+                label = { Text(stringResource(tab.label), maxLines = 1) },
+            )
+        }
+    }
+}
+
+private fun NavHostController.openTab(route: Any) = navigate(route) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="back">Vissza</string>
+    <string name="cancel">Mégse</string>
+    <string name="delete">Törlés</string>
+    <string name="save">Mentés</string>
+    <string name="done">Kész</string>
+    <string name="search">Keresés</string>
+    <string name="more">Továbbiak</string>
+    <string name="today">Ma</string>
+    <string name="yesterday">Tegnap</string>
+    <string name="you">Te</string>
+    <string name="unknown_person">Ismeretlen</string>
+    <string name="group">Csoport</string>
+
+    <string name="tab_chats">Csevegések</string>
+    <string name="tab_calls">Hívások</string>
+    <string name="tab_contacts">Névjegyek</string>
+    <string name="tab_settings">Beállítások</string>
+</resources>
