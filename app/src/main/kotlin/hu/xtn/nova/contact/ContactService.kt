@@ -1,15 +1,160 @@
 package hu.xtn.nova.contact
 
+import androidx.room.withTransaction
+import hu.xtn.nova.account.Account
+import hu.xtn.nova.data.Contact
+import hu.xtn.nova.data.Counter
 import hu.xtn.nova.data.NovaDatabase
+import hu.xtn.nova.engine.Cooldown
+import hu.xtn.nova.engine.MessageStore
+import hu.xtn.nova.engine.Origin
+import hu.xtn.nova.engine.runCatchingNetwork
+import hu.xtn.nova.protocol.chat.EventKind
+import hu.xtn.nova.protocol.chat.MessageContent
+import hu.xtn.nova.protocol.client.ViberClient
+import hu.xtn.nova.protocol.contact.AddressBookUpdate
+import hu.xtn.nova.protocol.contact.LookupReply
+import hu.xtn.nova.protocol.contact.MAX_PEOPLE_PER_LOOKUP
+import hu.xtn.nova.protocol.contact.Person
+import hu.xtn.nova.protocol.contact.addressBookUpdateAck
+import hu.xtn.nova.protocol.contact.lookUpMembers
+import hu.xtn.nova.protocol.contact.lookUpPhones
+import hu.xtn.nova.protocol.wire.Frame
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import java.io.IOException
 
-class ContactService(private val database: NovaDatabase) {
-    /**
-     * The member id behind any id the server uses for a person. A person who is not known yet keeps the
-     * given id until a lookup has found their member id.
-     */
-    suspend fun resolve(id: String): String = database.contacts().findByAnyId(id)?.memberId ?: id
+/** What the server tells about a person in passing. What is empty is unknown. */
+class Profile(
+    val memberId: String,
+    val name: String = "",
+    val photoId: String = "",
+    val phone: String = "",
+    val encryptedId: String = "",
+)
+
+/** Knows who the people behind the server's ids are. */
+class ContactService(
+    private val account: Account,
+    private val client: ViberClient,
+    private val database: NovaDatabase,
+    private val addressBook: AddressBook,
+    private val messageStore: MessageStore,
+    private val scope: CoroutineScope,
+) {
+    private val contacts = database.contacts()
+    private val counters = database.counters()
+    private val lookups = Cooldown(60 * 60_000)
+
+    fun register() {
+        client.on(AddressBookUpdate.TYPE) { apply(AddressBookUpdate.read(it)) }
+    }
+
+    /** The member id behind any id the server uses for a person, or the given id while the person is unknown. */
+    suspend fun resolve(id: String): String = contacts.findByAnyId(id)?.memberId ?: id
+
+    /** Remembers what a message told about its sender. */
+    suspend fun learn(memberId: String, name: String = "") = learn(listOf(Profile(memberId, name)))
+
+    /** Remembers what the server told about people in passing, and looks up the rest of those who are new. */
+    suspend fun learn(profiles: List<Profile>) {
+        val known = profiles.map { contacts.find(it.memberId) }
+        val updated = profiles.zip(known) { profile, contact ->
+            val before = contact ?: Contact(profile.memberId)
+            before.copy(
+                name = profile.name.ifEmpty { before.name },
+                photoId = profile.photoId.ifEmpty { before.photoId },
+                phone = profile.phone.ifEmpty { null }?.let { "+" + it.removePrefix("+") } ?: before.phone,
+                encryptedId = profile.encryptedId.ifEmpty { before.encryptedId },
+            )
+        }
+        val changed = updated.filterIndexed { index, contact -> contact != known[index] }
+        if (changed.isNotEmpty()) contacts.put(changed)
+        updated.filter { it.encryptedId.isEmpty() && lookups.tryUse(it.memberId) }
+            .chunked(MAX_PEOPLE_PER_LOOKUP) { people -> lookUpLater(people.map { it.memberId }) }
+    }
+
+    /** Fetches this account's own name and photo, and the ids others know it by. */
+    fun refreshSelf() = lookUpLater(listOf(account.memberId))
+
+    /** Finds the Viber user behind a phone number in international format. */
+    suspend fun lookUp(phone: String): Contact? {
+        store(lookUp { sequence -> lookUpPhones(account.credentials.udid, listOf(phone), sequence) })
+        return contacts.findByAnyId(phone)
+    }
+
+    /** Finds out who in this phone's address book uses Viber. */
+    suspend fun syncAddressBook() {
+        val names = addressBook.read(account.country)
+        val known = contacts.all().associateBy { it.phone }
+        contacts.put(
+            known.values.filter { it.phone.isNotEmpty() && it.savedName != names[it.phone].orEmpty() }
+                .map { it.copy(savedName = names[it.phone].orEmpty()) },
+        )
+        for (phones in (names.keys - known.keys).filter { lookups.tryUse(it) }.chunked(MAX_PEOPLE_PER_LOOKUP)) {
+            store(lookUp { sequence -> lookUpPhones(account.credentials.udid, phones, sequence) }, names)
+        }
+    }
+
+    suspend fun setBlocked(memberId: String, isBlocked: Boolean) = contacts.setBlocked(memberId, isBlocked)
 
     /** Notes in the chat that a person's safety number has changed. */
     suspend fun onIdentityChanged(memberId: String) {
+        val chat = database.chats().findDirect(memberId) ?: return
+        val now = System.currentTimeMillis()
+        messageStore.addEvent(chat, MessageContent.Event(EventKind.SAFETY_NUMBER_CHANGED), Origin(token = null, memberId, now))
+    }
+
+    private fun lookUpLater(memberIds: List<String>) = scope.launch {
+        runCatchingNetwork {
+            store(lookUp { sequence -> lookUpMembers(account.credentials.udid, memberIds, sequence) })
+        }
+    }
+
+    private suspend fun lookUp(query: (sequence: Long) -> Frame): List<Person> {
+        val sequence = client.nextSequence()
+        val answer = client.request(query(sequence)) {
+            it.type == LookupReply.TYPE && LookupReply.read(it.body).sequence == sequence
+        }
+        val reply = LookupReply.read(answer.body)
+        if (!reply.isAccepted) throw IOException("the server refused a lookup")
+        return reply.people.filterNotNull()
+    }
+
+    private suspend fun store(people: List<Person>, savedNames: Map<String, String> = emptyMap()) = database.withTransaction {
+        contacts.put(
+            people.map { person ->
+                val known = contacts.find(person.memberId) ?: Contact(person.memberId)
+                val phone = person.phone.ifEmpty { null }?.let { "+" + it.removePrefix("+") } ?: known.phone
+                known.copy(
+                    encryptedId = person.encryptedMemberId ?: known.encryptedId,
+                    phone = phone,
+                    name = person.name.ifEmpty { known.name },
+                    savedName = savedNames[phone] ?: known.savedName,
+                    photoId = person.photoId.orEmpty(),
+                )
+            },
+        )
+    }
+
+    private suspend fun apply(update: AddressBookUpdate) {
+        val revision = counters.get(ADDRESS_BOOK) ?: 0
+        if (update.appliesTo(revision)) {
+            database.withTransaction {
+                val people = update.saved.filter { it.memberId.isNotEmpty() }
+                contacts.put(
+                    people.map {
+                        val known = contacts.find(it.memberId) ?: Contact(it.memberId)
+                        known.copy(phone = "+" + it.phone.removePrefix("+"), savedName = it.name, photoId = it.photoId ?: known.photoId)
+                    },
+                )
+                counters.put(Counter(ADDRESS_BOOK, update.revision))
+            }
+        }
+        client.send(addressBookUpdateAck(account.credentials.udid, update.token, maxOf(revision, update.revision)))
+    }
+
+    private companion object {
+        const val ADDRESS_BOOK = "address book"
     }
 }

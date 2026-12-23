@@ -15,7 +15,7 @@ import hu.xtn.nova.protocol.wire.requireSendable
  * every session. The advanced [sessions] must be stored before the message that carries this is sent.
  */
 class SealedGroupSecret private constructor(
-    private val key: GroupKey,
+    val key: GroupKey,
     private val sealed: Sealed,
     private val own: List<SessionKeyHeader>,
     private val members: Map<String, List<SessionKeyHeader>>,
@@ -38,12 +38,8 @@ class SealedGroupSecret private constructor(
         u16(0) // excluded members
     }.requireSendable()
 
-    fun addMembers(groupId: Long, sequence: Long): Frame = share(groupId, sequence, MEMBER_ROLE, flags = 0)
-
-    /** Gives the group's key to people who are members already but lost it. */
-    fun restoreKey(groupId: Long, sequence: Long): Frame = share(groupId, sequence, role = 0, flags = 1)
-
-    private fun share(groupId: Long, sequence: Long, role: Long, flags: Long) = frame(322) {
+    /** Gives the group's key to new members, or again to members whose devices changed. */
+    fun addMembers(groupId: Long, sequence: Long): Frame = frame(322) {
         u64(groupId)
         u32(sequence)
         u32(key.count)
@@ -51,10 +47,10 @@ class SealedGroupSecret private constructor(
         list(members.entries) { (memberId, headers) ->
             string(memberId)
             string(memberId)
-            u32(role)
+            u32(MEMBER_ROLE)
             keyHeaders(headers)
         }
-        u32(flags)
+        u32(0)
     }.requireSendable()
 
     /** Turns an unencrypted group into an encrypted one, or replaces a key that was lost. */

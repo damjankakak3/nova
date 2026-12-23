@@ -22,12 +22,23 @@ sealed interface PendingAction {
     @Serializable
     data class SendPollOption(val messageId: Long, val index: Int) : PendingAction
 
+    /** Send the stored message again for someone who could not read it. */
+    @Serializable
+    data class Resend(val messageId: Long) : PendingAction
+
+    /** Vote for the option of a group's poll, or take the vote back. */
+    @Serializable
+    data class Vote(val pollSenderId: String, val optionToken: Long, val isChosen: Boolean) : PendingAction
+
     @Serializable
     data class Edit(val token: Long, val text: String, val mentions: List<Mention> = emptyList()) : PendingAction
 
     /** Null removes the reaction. [previous] is what the server knows until then. */
     @Serializable
     data class React(val token: Long, val emoji: String?, val previous: String?) : PendingAction
+
+    @Serializable
+    data class SetTimer(val seconds: Int) : PendingAction
 
     @Serializable
     data class Delete(val token: Long) : PendingAction

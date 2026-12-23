@@ -54,12 +54,11 @@ class KeyExchange(
     /** The sessions with [memberId]'s devices, started now if there are none. */
     suspend fun sessions(memberId: String): List<PeerSession> {
         if (keys.sessions(memberId).isEmpty()) refresh(memberId)
-        return keys.sessions(memberId).map { PeerSession.decode(it.state) }
-            .ifEmpty { throw PeerUnreachable(memberId) }
+        return known(memberId).ifEmpty { throw PeerUnreachable(memberId) }
     }
 
-    /** Sessions with this account's other devices, which get a copy of everything sent from here. */
-    suspend fun ownSessions(): List<PeerSession> = keys.sessions(account.memberId).map { PeerSession.decode(it.state) }
+    /** The sessions stored for [memberId]. Those of this account are for its other devices, which get a copy of everything. */
+    suspend fun known(memberId: String): List<PeerSession> = keys.sessions(memberId).map { PeerSession.decode(it.state) }
 
     /** Starts sessions with new devices of [memberId] and forgets those of removed ones. */
     suspend fun refresh(memberId: String) = refreshing.computeIfAbsent(memberId) { Mutex() }.withLock {

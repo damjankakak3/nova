@@ -133,6 +133,7 @@ enum class EventKind {
 
     /** [MessageContent.Event.value] is the new timer in seconds. */
     TIMER_CHANGED,
+    SCREENSHOT_TAKEN,
     SAFETY_NUMBER_CHANGED,
 }
 
@@ -152,5 +153,5 @@ sealed interface ChatAction {
     data class PollOptionPosted(val text: String) : ChatAction
 
     /** This device's message could not be read and was sent again. */
-    data class Resent(val originalToken: Long, val message: NewMessage) : ChatAction
+    data class Resent(val originalToken: Long, val sentAtMs: Long, val message: NewMessage) : ChatAction
 }

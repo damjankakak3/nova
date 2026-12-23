@@ -27,7 +27,7 @@ class GroupChange(
     /** The new name of an encrypted group. */
     val encryptedName: IncomingGroupName?,
 ) {
-    enum class Kind { RENAMED, ATTRIBUTES_CHANGED, MEMBERS_ADDED, MEMBER_LEFT, MEMBERS_REMOVED, ROLE_CHANGED, KEY_CHANGED, OTHER }
+    enum class Kind { RENAMED, ATTRIBUTES_CHANGED, MEMBERS_ADDED, MEMBER_LEFT, MEMBERS_REMOVED, ROLE_CHANGED, KEY_CHANGED, KEY_RESTORED, OTHER }
 
     companion object {
         const val TYPE = 114
@@ -39,7 +39,8 @@ class GroupChange(
             3L -> Kind.ATTRIBUTES_CHANGED
             10L -> Kind.ROLE_CHANGED
             11L -> Kind.MEMBERS_REMOVED
-            12L, 13L -> Kind.KEY_CHANGED
+            12L -> Kind.KEY_CHANGED
+            13L -> Kind.KEY_RESTORED
             else -> Kind.OTHER
         }
 
@@ -85,11 +86,10 @@ class GroupChange(
     }
 }
 
-/** Whether a [GroupChange] could be used. After [NEEDS_KEY] the server has a member send the group's key again. */
-enum class GroupChangeStatus(internal val flags: Int) { OK(1), NEEDS_KEY(8), RECEIVED_KEY(9), FAILED(0) }
-
-fun groupChangeAck(change: GroupChange, status: GroupChangeStatus): Frame = frame(115) {
+/** If the change was not [understood], the server has it sent again, or has a member restore the group's key. */
+fun groupChangeAck(change: GroupChange, understood: Boolean): Frame = frame(115) {
+    val restored = if (change.kind == GroupChange.Kind.KEY_RESTORED) 8 else 0
     u64(change.groupId)
     u64(change.token)
-    u16(status.flags)
+    u16(restored or if (understood) 1 else 0)
 }

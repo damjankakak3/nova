@@ -6,9 +6,9 @@ import hu.xtn.nova.protocol.wire.frame
 
 /** The server's answer to every kind of chat message this device sends. Confirm it with [sendReplyAck]. */
 class SendReply(val sequence: Long, val token: Long, private val status: Int, private val securityProblem: Boolean) {
-    val isAccepted: Boolean get() = status == 1 && token != 0L && !needsNewKeys
+    val isAccepted: Boolean get() = status == 1 && token != 0L
 
-    /** A recipient's devices changed; the message has to be encrypted again for the current ones. */
+    /** The recipient's devices changed; a direct message has to be encrypted again for the current ones, even if accepted. */
     val needsNewKeys: Boolean get() = status in STALE_KEYS || securityProblem
 
     val failure: String get() = "status $status"

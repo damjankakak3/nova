@@ -136,6 +136,12 @@ interface ChatDao {
     @Query("UPDATE chats SET isArchived = :isArchived WHERE id = :id")
     suspend fun setArchived(id: Long, isArchived: Boolean)
 
+    @Query("UPDATE chats SET title = :title WHERE id = :id")
+    suspend fun setTitle(id: Long, title: String)
+
+    @Query("UPDATE chats SET isMember = :isMember WHERE id = :id")
+    suspend fun setIsMember(id: Long, isMember: Boolean)
+
     @Query("UPDATE chats SET timerSeconds = :seconds WHERE id = :id")
     suspend fun setTimer(id: Long, seconds: Int)
 

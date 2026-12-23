@@ -54,7 +54,7 @@ class MessageCodecTest {
         )
         assertEquals("anna", wire.repliedMemberId)
         val expected = ChatAction.NewMessage(MessageContent.Text("answer"), quote, isForwarded = true)
-        assertEquals(ChatAction.Resent(88, expected), decodeMessage(wire))
+        assertEquals(ChatAction.Resent(88, 1000, expected), decodeMessage(wire))
     }
 
     @Test

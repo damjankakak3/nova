@@ -4,7 +4,7 @@ import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
 import hu.xtn.nova.protocol.wire.frame
 
-class GroupMember(val memberId: String, val isAdmin: Boolean, val name: String = "", val photoId: String = "")
+data class GroupMember(val memberId: String, val isAdmin: Boolean, val name: String = "", val photoId: String = "")
 
 internal const val ROLE_MEMBER = 1L
 internal const val ROLE_ADMIN = 2L
@@ -32,6 +32,7 @@ class GroupInfoReply(
     val name: String,
     val iconId: String,
     val isEncrypted: Boolean,
+    val isCommunity: Boolean,
     val members: List<GroupMember>,
     /** What the group has to be changed on top of, see [renameGroup]. */
     val revision: Long,
@@ -59,6 +60,7 @@ class GroupInfoReply(
                 name = attributes?.name?.ifEmpty { null } ?: name,
                 iconId = attributes?.iconId.orEmpty(),
                 isEncrypted = flags and ENCRYPTED != 0,
+                isCommunity = attributes?.isCommunity == true,
                 members = members.ifEmpty { plainMembers },
                 revision = attributes?.revision ?: 0,
                 timerSeconds = u32OrDefault().toInt(),

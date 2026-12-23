@@ -5,29 +5,36 @@ import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.MessageStatus
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.Reaction
+import hu.xtn.nova.data.ReceivedToken
 import hu.xtn.nova.data.plainText
 import hu.xtn.nova.protocol.chat.ChatAction
 import hu.xtn.nova.protocol.chat.MessageContent
 
 /** Who did something in a chat, and when. */
-class Origin(
-    val token: Long,
+data class Origin(
+    /** Null for what only this device noticed. */
+    val token: Long?,
     /** Null when it happened on another device of this account. */
     val senderId: String?,
     val sentAt: Long,
     val timerSeconds: Int = 0,
-    val thumbnail: ByteArray = ByteArray(0),
+    val thumbnail: ByteArray? = null,
 )
 
 /** Applies what other devices did to the stored chats. Call it inside the transaction that decrypted it. */
 class MessageStore(database: NovaDatabase) {
     private val chats = database.chats()
     private val messages = database.messages()
+    private val receivedTokens = database.receivedTokens()
 
     /** Returns the message if [action] added a new one. */
     suspend fun apply(chat: Chat, action: ChatAction, origin: Origin): Message? = when (action) {
         is ChatAction.NewMessage -> add(chat, action, origin)
-        is ChatAction.Resent -> if (messages.findByToken(chat.id, action.originalToken) == null) add(chat, action.message, origin) else null
+        is ChatAction.Resent -> {
+            // The original will be delivered again until it is confirmed, but it stays unreadable.
+            receivedTokens.add(ReceivedToken(action.originalToken, System.currentTimeMillis()))
+            add(chat, action.message, origin.copy(token = action.originalToken, sentAt = action.sentAtMs))
+        }
         is ChatAction.Edit -> null.also { edit(chat, action, origin) }
         is ChatAction.React -> null.also { react(chat.id, action.token, action.emoji, origin) }
         is ChatAction.PollOptionPosted -> null // the poll that follows repeats the text
@@ -70,13 +77,13 @@ class MessageStore(database: NovaDatabase) {
             status = if (origin.senderId == null) MessageStatus.SENT else MessageStatus.RECEIVED,
             isForwarded = action?.isForwarded == true,
             timerSeconds = origin.timerSeconds,
-            thumbnail = origin.thumbnail.takeIf { it.isNotEmpty() },
+            thumbnail = origin.thumbnail?.takeIf { it.isNotEmpty() },
         )
         val id = messages.insert(message)
         if (id < 0) return null
         chats.touch(chat.id, origin.sentAt)
         // Answering from another device means that everything before has been read there.
-        if (origin.senderId == null) chats.markRead(chat.id, origin.token)
+        if (origin.senderId == null) chats.markRead(chat.id, origin.token ?: 0)
         return message.copy(id = id)
     }
 

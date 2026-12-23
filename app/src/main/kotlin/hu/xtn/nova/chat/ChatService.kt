@@ -82,9 +82,13 @@ class ChatService(private val database: NovaDatabase) {
     }
 
     /** Sets this account's reaction, or removes it when [emoji] is the current one. */
-    suspend fun react(message: Message, emoji: String) {
-        val token = message.token ?: return
-        setReaction(message.chatId, token, emoji)
+    suspend fun react(message: Message, emoji: String) = database.withTransaction {
+        val token = message.token ?: return@withTransaction
+        val previous = messages.ownReaction(message.chatId, token)?.emoji
+        val chosen = emoji.takeIf { it != previous }
+        if (chosen == null) messages.removeReaction(message.chatId, token, "")
+        else messages.putReaction(Reaction(message.chatId, token, "", chosen, System.currentTimeMillis()))
+        outbox.add(OutboxEntry(chatId = message.chatId, action = PendingAction.React(token, chosen, previous)))
     }
 
     /** Votes for a poll option, or takes the vote back. */
@@ -92,17 +96,17 @@ class ChatService(private val database: NovaDatabase) {
         val poll = message.content as MessageContent.Poll
         if (!poll.allowsMultiple) {
             poll.options.filter { it.token != optionToken && messages.ownReaction(message.chatId, it.token) != null }
-                .forEach { setReaction(message.chatId, it.token, VOTE) }
+                .forEach { setVote(message, it.token) }
         }
-        setReaction(message.chatId, optionToken, VOTE)
+        setVote(message, optionToken)
     }
 
-    private suspend fun setReaction(chatId: Long, token: Long, emoji: String) = database.withTransaction {
-        val previous = messages.ownReaction(chatId, token)?.emoji
-        val chosen = emoji.takeIf { it != previous }
-        if (chosen == null) messages.removeReaction(chatId, token, "")
-        else messages.putReaction(Reaction(chatId, token, "", chosen, System.currentTimeMillis()))
-        outbox.add(OutboxEntry(chatId = chatId, action = PendingAction.React(token, chosen, previous)))
+    private suspend fun setVote(poll: Message, optionToken: Long) {
+        val isChosen = messages.ownReaction(poll.chatId, optionToken) == null
+        if (isChosen) messages.putReaction(Reaction(poll.chatId, optionToken, "", VOTE, System.currentTimeMillis()))
+        else messages.removeReaction(poll.chatId, optionToken, "")
+        val vote = PendingAction.Vote(poll.senderId.orEmpty(), optionToken, isChosen)
+        outbox.add(OutboxEntry(chatId = poll.chatId, action = vote))
     }
 
     suspend fun deleteForMe(messageIds: List<Long>) = messages.delete(messageIds)
@@ -113,7 +117,9 @@ class ChatService(private val database: NovaDatabase) {
     }
 
     suspend fun markRead(chatId: Long) {
-        chats.markRead(chatId, messages.latestIncomingToken(chatId) ?: 0)
+        val token = messages.latestIncomingToken(chatId) ?: 0
+        chats.markRead(chatId, token)
+        messages.startTimers(chatId, token, outgoing = false, System.currentTimeMillis())
     }
 
     suspend fun markUnread(chatId: Long) = chats.markUnread(chatId)
@@ -123,7 +129,11 @@ class ChatService(private val database: NovaDatabase) {
 
     suspend fun setMuted(chatId: Long, until: Long) = chats.setMuted(chatId, until)
     suspend fun setArchived(chatId: Long, isArchived: Boolean) = chats.setArchived(chatId, isArchived)
-    suspend fun setTimer(chatId: Long, seconds: Int) = chats.setTimer(chatId, seconds)
+    suspend fun setTimer(chatId: Long, seconds: Int) = database.withTransaction {
+        chats.setTimer(chatId, seconds)
+        outbox.add(OutboxEntry(chatId = chatId, action = PendingAction.SetTimer(seconds)))
+    }
+
     suspend fun clearHistory(chatId: Long) = messages.deleteAll(chatId)
     suspend fun deleteChat(chatId: Long) = chats.delete(chatId)
 

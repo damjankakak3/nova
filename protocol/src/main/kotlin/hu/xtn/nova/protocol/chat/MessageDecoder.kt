@@ -18,7 +18,7 @@ fun decodeMessage(wire: WireContent): ChatAction {
         quote = info.quote?.toQuote(),
         isForwarded = info.forward?.label?.let { it.isEnabled && it.wasReceived } == true,
     )
-    return info.resent?.let { ChatAction.Resent(it.token, message) } ?: message
+    return info.resent?.let { ChatAction.Resent(it.token, it.sentAtMs, message) } ?: message
 }
 
 private fun TextRange.toMention(text: String): Mention? {
