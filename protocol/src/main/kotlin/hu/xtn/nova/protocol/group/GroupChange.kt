@@ -1,0 +1,95 @@
+package hu.xtn.nova.protocol.group
+
+import hu.xtn.nova.protocol.crypto.Sealed
+import hu.xtn.nova.protocol.e2e.IncomingGroupName
+import hu.xtn.nova.protocol.e2e.IncomingGroupSecret
+import hu.xtn.nova.protocol.e2e.KeyHeader
+import hu.xtn.nova.protocol.wire.ByteReader
+import hu.xtn.nova.protocol.wire.Frame
+import hu.xtn.nova.protocol.wire.frame
+
+/** Something happened to a group. The key of an encrypted group arrives this way too. Confirm it with [groupChangeAck]. */
+class GroupChange(
+    val groupId: Long,
+    val token: Long,
+    val timeMs: Long,
+    val kind: Kind,
+    /** Who did it; empty if the server does not tell. */
+    val memberId: String,
+    val memberName: String,
+    /** The new name of a group without encryption. */
+    val name: String,
+    val attributes: GroupAttributes?,
+    /** The members it happened to, with their new role. */
+    val members: List<GroupMember>,
+    /** The new key, for this device. */
+    val secret: IncomingGroupSecret?,
+    /** The new name of an encrypted group. */
+    val encryptedName: IncomingGroupName?,
+) {
+    enum class Kind { RENAMED, ATTRIBUTES_CHANGED, MEMBERS_ADDED, MEMBER_LEFT, MEMBERS_REMOVED, ROLE_CHANGED, KEY_CHANGED, OTHER }
+
+    companion object {
+        const val TYPE = 114
+
+        private fun kindOf(type: Long) = when (type) {
+            0L -> Kind.RENAMED
+            1L, 4L -> Kind.MEMBERS_ADDED
+            2L -> Kind.MEMBER_LEFT
+            3L -> Kind.ATTRIBUTES_CHANGED
+            10L -> Kind.ROLE_CHANGED
+            11L -> Kind.MEMBERS_REMOVED
+            12L, 13L -> Kind.KEY_CHANGED
+            else -> Kind.OTHER
+        }
+
+        fun read(body: ByteArray) = with(ByteReader(body)) {
+            skip(20) // udid
+            val groupId = u64()
+            val token = u64()
+            val timeMs = u64() * 1000
+            skip(4) // flags
+            val memberId = string()
+            val kind = kindOf(u32())
+            val memberName = string()
+            val name = string()
+            stringOrDefault() // old name
+            val attributes = if (hasMore) GroupAttributes.read(this) else null
+            val members = if (hasMore) list(10) { groupMember() } else emptyList()
+            u32OrDefault() // number of the change
+            u8OrDefault() // type of the group
+            u32OrDefault() // flags
+            val keys = if (hasMore) Keys.read(this) else null
+            GroupChange(
+                groupId, token, timeMs, kind, memberId, memberName, name, attributes, members,
+                keys?.secret, keys?.name,
+            )
+        }
+
+        /** Everything encrypted refers to the sender's device, which is named only between the two parts. */
+        private class Keys(val secret: IncomingGroupSecret?, val name: IncomingGroupName?) {
+            companion object {
+                fun read(reader: ByteReader) = with(reader) {
+                    val secretCount = u32()
+                    val keyHeader = KeyHeader.read(this)
+                    val secret = Sealed(bytes32(), raw(16))
+                    val clientId = u32OrDefault()
+                    val name = if (hasMore) bytes32() else ByteArray(0)
+                    Keys(
+                        if (secret.ciphertext.isEmpty()) null else IncomingGroupSecret(clientId, secretCount, keyHeader, secret),
+                        if (name.isEmpty()) null else IncomingGroupName(clientId, iv = u32(), count = u32(), Sealed(name, raw(16))),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Whether a [GroupChange] could be used. After [NEEDS_KEY] the server has a member send the group's key again. */
+enum class GroupChangeStatus(internal val flags: Int) { OK(1), NEEDS_KEY(8), RECEIVED_KEY(9), FAILED(0) }
+
+fun groupChangeAck(change: GroupChange, status: GroupChangeStatus): Frame = frame(115) {
+    u64(change.groupId)
+    u64(change.token)
+    u16(status.flags)
+}
