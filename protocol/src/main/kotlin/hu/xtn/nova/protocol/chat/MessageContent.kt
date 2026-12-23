@@ -1,5 +1,6 @@
 package hu.xtn.nova.protocol.chat
 
+import hu.xtn.nova.protocol.media.FileKind
 import hu.xtn.nova.protocol.media.MediaKey
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -49,7 +50,13 @@ sealed interface MessageContent {
 
     @Serializable
     @SerialName("sticker")
-    data class Sticker(val id: Long, val packId: Long = 0, val customPackId: String = "") : MessageContent
+    data class Sticker(
+        val id: Long,
+        val packId: Long = 0,
+        val customPackId: String = "",
+        /** Where the picture of a custom sticker is; the others have a [stickerUrl]. */
+        val url: String = "",
+    ) : MessageContent
 
     @Serializable
     @SerialName("location")
@@ -96,6 +103,9 @@ data class RemoteFile(
     val key: MediaKey? = null,
     val name: String = "",
     val size: Long = 0,
+    val kind: FileKind = FileKind.DOCUMENT,
+    val hash: String = "",
+    val thumbnailKey: MediaKey? = null,
 ) {
     val isUploaded: Boolean get() = objectId != 0L || downloadId.isNotEmpty()
 }
