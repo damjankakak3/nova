@@ -134,7 +134,7 @@ private fun ChatsBar(state: ChatsState, navController: NavController) {
             if (state.connection is ConnectionState.SignedOut) {
                 TextButton(context.container::signOut) { Text(stringResource(R.string.sign_in_again)) }
             }
-            IconButton({ navController.navigate(SearchRoute) }) { Icon(Icons.Rounded.Search, stringResource(R.string.search)) }
+            IconButton({ navController.navigate(SearchRoute()) }) { Icon(Icons.Rounded.Search, stringResource(R.string.search)) }
             Box {
                 IconButton({ isMenuOpen = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
                 DropdownMenu(isMenuOpen, { isMenuOpen = false }) {

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="attach">Attach</string>
+    <string name="message">Message</string>
+    <string name="send">Send</string>
+    <string name="edited">edited</string>
+    <string name="forwarded">Forwarded</string>
+    <string name="download">Download</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="missed_call">Missed call</string>
+    <string name="no_answer">No answer</string>
+    <string name="your_vote">Your vote</string>
+    <string name="try_again">Try again</string>
+    <string name="reply">Reply</string>
+    <string name="copy">Copy</string>
+    <string name="edit">Edit</string>
+    <string name="forward">Forward</string>
+    <string name="share">Share</string>
+    <string name="info">Info</string>
+    <string name="select">Select</string>
+    <string name="gallery">Gallery</string>
+    <string name="take_photo">Take photo</string>
+    <string name="record_video">Record video</string>
+    <string name="caption">Caption</string>
+    <string name="question">Question</string>
+    <string name="option_number">Option %d</string>
+    <string name="multiple_answers">Multiple answers</string>
+    <string name="seen_by">Seen by</string>
+    <string name="reactions">Reactions</string>
+    <string name="unread_messages">Unread messages</string>
+    <string name="newest_messages">Newest messages</string>
+    <string name="online">online</string>
+    <string name="last_online">last online: %s</string>
+    <string name="unblock">Unblock</string>
+    <string name="not_a_member">You are no longer in this group</string>
+    <string name="delete_for_everyone">Delete for everyone</string>
+    <string name="delete_for_me">Delete for me</string>
+    <string name="switch_camera">Switch camera</string>
+    <string name="file_too_large">The file is too large.</string>
+    <string name="file_unreadable">The file cannot be read.</string>
+    <string name="no_location">No location.</string>
+    <plurals name="voters">
+        <item quantity="one">%d voter</item>
+        <item quantity="other">%d voters</item>
+    </plurals>
+    <plurals name="members">
+        <item quantity="one">%d member</item>
+        <item quantity="other">%d members</item>
+    </plurals>
+    <plurals name="delete_messages">
+        <item quantity="one">Delete this message?</item>
+        <item quantity="other">Delete %d messages?</item>
+    </plurals>
+</resources>

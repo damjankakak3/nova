@@ -8,6 +8,7 @@ import hu.xtn.nova.data.Chat
 import hu.xtn.nova.data.Counter
 import hu.xtn.nova.data.GroupMember
 import hu.xtn.nova.data.GroupRole
+import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.ReceivedToken
 import hu.xtn.nova.engine.Cooldown
@@ -18,6 +19,9 @@ import hu.xtn.nova.engine.Origin
 import hu.xtn.nova.engine.runCatchingNetwork
 import hu.xtn.nova.protocol.chat.EventKind
 import hu.xtn.nova.protocol.chat.MessageContent
+import hu.xtn.nova.protocol.chat.SeenBy
+import hu.xtn.nova.protocol.chat.SeenByReply
+import hu.xtn.nova.protocol.chat.seenByQuery
 import hu.xtn.nova.protocol.client.ViberClient
 import hu.xtn.nova.protocol.crypto.DecryptionFailed
 import hu.xtn.nova.protocol.e2e.GroupKey
@@ -31,6 +35,7 @@ import hu.xtn.nova.protocol.group.GroupInfoReply
 import hu.xtn.nova.protocol.group.GroupInvite
 import hu.xtn.nova.protocol.group.GroupInviteRevoked
 import hu.xtn.nova.protocol.group.GroupJoined
+import hu.xtn.nova.protocol.group.GroupMember as MemberOnServer
 import hu.xtn.nova.protocol.group.GroupReply
 import hu.xtn.nova.protocol.group.RecoveredGroups
 import hu.xtn.nova.protocol.group.changeGroupIcon
@@ -47,7 +52,6 @@ import hu.xtn.nova.protocol.group.setGroupAdmin
 import hu.xtn.nova.protocol.wire.Frame
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import hu.xtn.nova.protocol.group.GroupMember as MemberOnServer
 
 class GroupRequestRefused(val reason: GroupReply.Status) : Exception("the server refused a change of a group: $reason")
 
@@ -198,6 +202,15 @@ class GroupService(
             GroupInfoReply.Status.FAILED -> throw GroupRequestRefused(GroupReply.Status.FAILED)
         }
         return info
+    }
+
+    /** Who has seen a message; null if the server does not know. */
+    suspend fun seenBy(message: Message): List<SeenBy>? {
+        val groupId = chats.find(message.chatId)?.groupId ?: return null
+        val sequence = client.nextSequence()
+        val query = seenByQuery(groupId, message.token ?: return null, message.senderId ?: account.memberId, message.sentAt, sequence)
+        val reply = client.request(query) { it.type == SeenByReply.TYPE && SeenByReply.read(it.body).sequence == sequence }
+        return SeenByReply.read(reply.body).people?.map { SeenBy(contacts.resolve(it.memberId), it.timeMs) }
     }
 
     /** Fetches the members of a group that has only been heard of so far. */

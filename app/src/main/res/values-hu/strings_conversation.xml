@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="attach">Csatolás</string>
+    <string name="message">Üzenet</string>
+    <string name="send">Küldés</string>
+    <string name="edited">szerkesztve</string>
+    <string name="forwarded">Továbbítva</string>
+    <string name="download">Letöltés</string>
+    <string name="play">Lejátszás</string>
+    <string name="pause">Szünet</string>
+    <string name="missed_call">Nem fogadott hívás</string>
+    <string name="no_answer">Nem vették fel</string>
+    <string name="your_vote">A te szavazatod</string>
+    <string name="try_again">Újra</string>
+    <string name="reply">Válasz</string>
+    <string name="copy">Másolás</string>
+    <string name="edit">Szerkesztés</string>
+    <string name="forward">Továbbítás</string>
+    <string name="share">Megosztás</string>
+    <string name="info">Részletek</string>
+    <string name="select">Kijelölés</string>
+    <string name="gallery">Galéria</string>
+    <string name="take_photo">Fénykép készítése</string>
+    <string name="record_video">Videó készítése</string>
+    <string name="caption">Felirat</string>
+    <string name="question">Kérdés</string>
+    <string name="option_number">%d. válasz</string>
+    <string name="multiple_answers">Több válasz is lehet</string>
+    <string name="seen_by">Látta</string>
+    <string name="reactions">Reakciók</string>
+    <string name="unread_messages">Olvasatlan üzenetek</string>
+    <string name="newest_messages">Legújabb üzenetek</string>
+    <string name="online">elérhető</string>
+    <string name="last_online">utoljára elérhető: %s</string>
+    <string name="unblock">Letiltás feloldása</string>
+    <string name="not_a_member">Már nem vagy tagja a csoportnak</string>
+    <string name="delete_for_everyone">Törlés mindenkinél</string>
+    <string name="delete_for_me">Törlés nálam</string>
+    <string name="switch_camera">Kameraváltás</string>
+    <string name="file_too_large">A fájl túl nagy.</string>
+    <string name="file_unreadable">A fájl nem olvasható.</string>
+    <string name="no_location">Nincs helyadat.</string>
+    <plurals name="voters">
+        <item quantity="one">%d szavazó</item>
+        <item quantity="other">%d szavazó</item>
+    </plurals>
+    <plurals name="members">
+        <item quantity="one">%d tag</item>
+        <item quantity="other">%d tag</item>
+    </plurals>
+    <plurals name="delete_messages">
+        <item quantity="one">Törlöd ezt az üzenetet?</item>
+        <item quantity="other">Törölsz %d üzenetet?</item>
+    </plurals>
+</resources>

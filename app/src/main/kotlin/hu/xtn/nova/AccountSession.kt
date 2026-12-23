@@ -92,6 +92,11 @@ class AccountSession(context: Context, val account: Account, private val setting
         database.receivedTokens().prune(before = System.currentTimeMillis() - TOKEN_MEMORY_MS)
     }
 
+    /** Runs something that should be finished even if the screen that started it is closed. */
+    fun launch(action: suspend () -> Unit) {
+        scope.launch { action() }
+    }
+
     fun close() {
         scope.cancel()
         database.close()

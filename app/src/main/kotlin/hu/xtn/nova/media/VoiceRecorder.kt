@@ -75,15 +75,15 @@ class VoiceRecorder(private val context: Context, private val files: MediaFiles)
         session.recorder.release()
     }
 
-    private companion object {
+    companion object {
         const val LEVEL_INTERVAL_MS = 80L
-        const val SHORTEST_MS = 700L
-        const val BARS = 36
+        private const val SHORTEST_MS = 700L
+        private const val BARS = 36
 
         /** Quiet speech should be visible too, hence the root. */
-        fun loudness(amplitude: Int): Int = (sqrt(amplitude / 32_767f) * 100).toInt().coerceIn(0, 100)
+        private fun loudness(amplitude: Int): Int = (sqrt(amplitude / 32_767f) * 100).toInt().coerceIn(0, 100)
 
-        fun waveform(levels: List<Int>): List<Int> = if (levels.size <= BARS) levels
+        private fun waveform(levels: List<Int>): List<Int> = if (levels.size <= BARS) levels
         else List(BARS) { bar -> levels.subList(bar * levels.size / BARS, (bar + 1) * levels.size / BARS).max() }
     }
 }

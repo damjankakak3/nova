@@ -8,7 +8,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute
 
 @Serializable data object ArchivedChatsRoute
-@Serializable data object SearchRoute
+/** Searches everything, or only the chat with this id. */
+@Serializable data class SearchRoute(val chatId: Long? = null)
 @Serializable data object NewGroupRoute
 
 /** Opens at [messageId] when it is given. */
@@ -16,6 +17,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class ChatInfoRoute(val chatId: Long)
 @Serializable data class AddMembersRoute(val chatId: Long)
 @Serializable data class MediaViewerRoute(val messageId: Long)
+@Serializable data class VideoNoteRoute(val chatId: Long)
 @Serializable data class SafetyNumberRoute(val memberId: String)
 
 @Serializable data object LinkedDevicesRoute

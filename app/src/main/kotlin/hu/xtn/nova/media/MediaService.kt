@@ -147,15 +147,21 @@ class MediaService(
     fun download(message: Message) {
         val file = message.content.remoteFile?.takeIf { it.downloadId.isNotEmpty() } ?: return
         if (files.find(message.localFile) != null || transfers.value[message.id] is Transfer.Running) return
-        scope.launch {
-            try {
-                track(message.id) { progress -> slots.withPermit { download(message, file, progress) } }
-            } catch (failure: IOException) {
-                Log.i("Nova", "a download failed", failure)
-            } catch (failure: DecryptionFailed) {
-                Log.w("Nova", "a download cannot be read", failure)
-            }
-        }
+        scope.launch { fetch(message, file) }
+    }
+
+    /** Downloads the file of [message]. Returns the message with its file, or null if that failed. */
+    suspend fun fetch(message: Message): Message? = message.content.remoteFile?.let { fetch(message, it) }
+
+    private suspend fun fetch(message: Message, file: RemoteFile): Message? = try {
+        track(message.id) { progress -> slots.withPermit { download(message, file, progress) } }
+        messages.find(message.id)
+    } catch (failure: IOException) {
+        Log.i("Nova", "a download failed", failure)
+        null
+    } catch (failure: DecryptionFailed) {
+        Log.w("Nova", "a download cannot be read", failure)
+        null
     }
 
     private suspend fun download(message: Message, file: RemoteFile, onProgress: (Float) -> Unit) {

@@ -27,6 +27,9 @@ fun formatListTime(context: Context, at: Long): String {
     }
 }
 
+/** The date and the time of day. */
+fun formatDateTime(context: Context, at: Long): String = formatDate(at) + " " + formatTime(context, at)
+
 /** For the separators between the days of a conversation. */
 fun formatDay(context: Context, date: LocalDate): String {
     val today = LocalDate.now()

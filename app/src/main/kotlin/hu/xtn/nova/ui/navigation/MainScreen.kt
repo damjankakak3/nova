@@ -31,6 +31,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import hu.xtn.nova.R
 import hu.xtn.nova.ui.chats.chatsScreens
+import hu.xtn.nova.ui.conversation.conversationScreens
 
 private class Tab(val route: Any, val label: Int, val icon: ImageVector)
 
@@ -56,6 +57,7 @@ fun MainScreen(navController: NavHostController = rememberNavController()) {
                 exitTransition = { fadeOut(tween(100)) },
             ) {
                 chatsScreens(navController)
+                conversationScreens(navController)
             }
             if (currentTab != null) TabBar(currentTab) { navController.openTab(it.route) }
         }

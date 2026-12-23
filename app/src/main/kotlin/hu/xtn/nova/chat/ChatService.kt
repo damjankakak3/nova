@@ -9,6 +9,7 @@ import hu.xtn.nova.data.PendingAction
 import hu.xtn.nova.data.Reaction
 import hu.xtn.nova.data.plainText
 import hu.xtn.nova.engine.withText
+import hu.xtn.nova.media.Attachment
 import hu.xtn.nova.protocol.chat.ChatAction
 import hu.xtn.nova.protocol.chat.Mention
 import hu.xtn.nova.protocol.chat.MessageContent
@@ -61,6 +62,9 @@ class ChatService(private val database: NovaDatabase) {
         chats.touch(chatId, now)
         enqueue(chatId, messageId, content)
     }
+
+    suspend fun send(chatId: Long, attachment: Attachment, replyTo: Message? = null) =
+        send(chatId, attachment.content, replyTo, attachment.localFile, attachment.thumbnail)
 
     /** Sends a copy of [message], whose file has to be on this phone. */
     suspend fun forward(message: Message, chatIds: List<Long>) = chatIds.forEach { chatId ->
