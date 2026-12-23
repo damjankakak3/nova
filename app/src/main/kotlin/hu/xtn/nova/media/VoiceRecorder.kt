@@ -7,7 +7,6 @@ import android.os.SystemClock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlin.math.sqrt
 
 /** A finished voice message. [waveform] holds bar heights from 0 to 100. */
 class Recording(val localFile: String, val durationMs: Long, val waveform: List<Int>)
@@ -28,7 +27,7 @@ class VoiceRecorder(private val context: Context, private val files: MediaFiles)
         while (session === current) {
             emit(current.levels.toList())
             delay(LEVEL_INTERVAL_MS)
-            if (session === current) current.levels += loudness(current.recorder.maxAmplitude)
+            if (session === current) current.levels += AudioLevels.loudness(current.recorder.maxAmplitude)
         }
     }
 
@@ -40,7 +39,7 @@ class VoiceRecorder(private val context: Context, private val files: MediaFiles)
             files[finished.name].delete()
             return null
         }
-        return Recording(finished.name, durationMs, waveform(finished.levels))
+        return Recording(finished.name, durationMs, AudioLevels.waveform(finished.levels))
     }
 
     fun discard() {
@@ -78,12 +77,5 @@ class VoiceRecorder(private val context: Context, private val files: MediaFiles)
     companion object {
         const val LEVEL_INTERVAL_MS = 80L
         private const val SHORTEST_MS = 700L
-        private const val BARS = 36
-
-        /** Quiet speech should be visible too, hence the root. */
-        private fun loudness(amplitude: Int): Int = (sqrt(amplitude / 32_767f) * 100).toInt().coerceIn(0, 100)
-
-        private fun waveform(levels: List<Int>): List<Int> = if (levels.size <= BARS) levels
-        else List(BARS) { bar -> levels.subList(bar * levels.size / BARS, (bar + 1) * levels.size / BARS).max() }
     }
 }

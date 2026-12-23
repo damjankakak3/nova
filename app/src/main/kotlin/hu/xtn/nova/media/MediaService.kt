@@ -166,7 +166,15 @@ class MediaService(
         val name = files.newName(message.content.extension())
         val isFromCommunity = database.chats().find(message.chatId)?.isCommunity == true
         server.download(file, files[name], isFromCommunity, onProgress)
+        addWaveform(message, files[name])
         messages.setLocalFile(message.id, name)
+    }
+
+    /** Some apps send voice messages without a waveform. */
+    private suspend fun addWaveform(message: Message, file: File) {
+        val voice = (message.content as? MessageContent.Voice)?.takeIf { it.waveform.isEmpty() } ?: return
+        val waveform = withContext(Dispatchers.IO) { AudioLevels.read(file) }
+        if (waveform.isNotEmpty()) messages.updateContent(message.id, voice.copy(waveform = waveform))
     }
 
     /** The photo with this id, from the cache or from the server. */
