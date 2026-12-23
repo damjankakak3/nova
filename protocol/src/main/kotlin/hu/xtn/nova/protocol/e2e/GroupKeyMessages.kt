@@ -1,0 +1,131 @@
+package hu.xtn.nova.protocol.e2e
+
+import hu.xtn.nova.protocol.crypto.MessageCipher
+import hu.xtn.nova.protocol.crypto.Sealed
+import hu.xtn.nova.protocol.crypto.randomBytes
+import hu.xtn.nova.protocol.wire.ByteReader
+import hu.xtn.nova.protocol.wire.ByteWriter
+import hu.xtn.nova.protocol.wire.Frame
+import hu.xtn.nova.protocol.wire.frame
+import hu.xtn.nova.protocol.wire.requireSendable
+
+/**
+ * A [GroupSecret] encrypted for the devices of several members: the secret once, and its key wrapped for
+ * every session. The advanced [sessions] must be stored before the message that carries this is sent.
+ */
+class SealedGroupSecret private constructor(
+    private val key: GroupKey,
+    private val sealed: Sealed,
+    private val own: List<SessionKeyHeader>,
+    private val members: Map<String, List<SessionKeyHeader>>,
+    val sessions: Map<String, List<PeerSession>>,
+) {
+    /**
+     * Creates an encrypted group. The server answers with a group id under [context]; the name is part of
+     * the secret, so the server never learns it.
+     */
+    fun createGroup(context: Long, timerSeconds: Int): Frame = frame(307) {
+        u32(context)
+        u32(key.count)
+        bytes32(sealed.ciphertext).raw(sealed.tag)
+        raw(key.groupKeyPair.public)
+        keyHeaders(own)
+        list32(members.entries) { (memberId, headers) -> string(memberId).keyHeaders(headers) }
+        u8(0) // regular chat
+        u32(timerSeconds.toLong())
+        emptyGroupAttributes()
+        u16(0) // excluded members
+    }.requireSendable()
+
+    fun addMembers(groupId: Long, sequence: Long): Frame = frame(322) {
+        u64(groupId)
+        u32(sequence)
+        u32(key.count)
+        bytes32(sealed.ciphertext).raw(sealed.tag)
+        list(members.entries) { (memberId, headers) ->
+            string(memberId)
+            string(memberId)
+            u32(MEMBER_ROLE)
+            keyHeaders(headers)
+        }
+        u32(0)
+    }.requireSendable()
+
+    /** Turns an unencrypted group into an encrypted one, or replaces a key that was lost. */
+    fun secureGroup(groupId: Long): Frame = frame(328) {
+        u64(groupId)
+        u32(key.count)
+        bytes32(sealed.ciphertext).raw(sealed.tag)
+        raw(key.groupKeyPair.public)
+        keyHeaders(own)
+        list32(members.entries) { (memberId, headers) -> string(memberId).keyHeaders(headers) }
+    }.requireSendable()
+
+    /** The unencrypted group attributes, all unset: this kind of group keeps its name to itself. */
+    private fun ByteWriter.emptyGroupAttributes() {
+        string("").string("").string("") // name, filler, uri
+        u64(0).u64(0) // icon, background
+        string("") // tagline
+        u16(0) // tags
+        i32(0).i32(0) // location
+        string("") // country
+        u32(0).u32(0).u32(0) // type, community flags
+    }
+
+    companion object {
+        private const val MEMBER_ROLE = 1L
+
+        /** [ownId] may be among [sessions]; its devices then get the secret too. */
+        fun seal(secret: GroupSecret, sessions: Map<String, List<PeerSession>>, ownId: String): SealedGroupSecret {
+            val messageKey = randomBytes(MessageCipher.KEY_SIZE)
+            val wrapped = sessions.mapValues { (memberId, devices) ->
+                require(devices.isNotEmpty()) { "no session with $memberId" }
+                devices.map { it.wrap(messageKey) }
+            }
+            val headers = wrapped.mapValues { (_, devices) -> devices.map { SessionKeyHeader(it.session.id, it.header) } }
+            return SealedGroupSecret(
+                key = secret.key,
+                sealed = MessageCipher.seal(messageKey, secret.encode()),
+                own = headers[ownId].orEmpty(),
+                members = (headers - ownId).toSortedMap(),
+                sessions = wrapped.mapValues { (_, devices) -> devices.map { it.session } },
+            )
+        }
+    }
+}
+
+/** A group's secret as one member receives it from another. */
+class IncomingGroupSecret(
+    /** The sender's session it was encrypted with. */
+    val sessionId: Long,
+    private val count: Long,
+    private val keyHeader: KeyHeader,
+    private val sealed: Sealed,
+) {
+    class Opened(val session: PeerSession, val secret: GroupSecret)
+
+    fun open(session: PeerSession): Opened {
+        val unwrapped = session.unwrap(keyHeader)
+        return Opened(unwrapped.session, GroupSecret.decode(MessageCipher.open(unwrapped.messageKey, sealed), count))
+    }
+}
+
+/** A change of an encrypted group's name, readable with the group's key. */
+class IncomingGroupName(private val clientId: Long, private val iv: Long, private val count: Long, private val sealed: Sealed) {
+    fun open(key: GroupKey): Pair<GroupKey, String> = key.open(count) {
+        ByteReader(MessageCipher.open(it, sealed, (clientId shl 32) or iv)).string()
+    }
+}
+
+class SecureGroupReply(val groupId: Long, val status: Int, val membersWithoutKeys: List<String>) {
+    val isAccepted: Boolean get() = status == 0
+
+    companion object {
+        const val TYPE = 329
+
+        fun read(body: ByteArray) = with(ByteReader(body)) { SecureGroupReply(u64(), u8(), list(2) { string() }) }
+    }
+}
+
+/** Asks the other members to send this device the group's key again. Ask at most once a minute per group. */
+fun requestGroupKey(groupId: Long): Frame = frame(392) { u64(groupId) }
