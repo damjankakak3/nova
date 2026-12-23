@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import hu.xtn.nova.protocol.crypto.KeyPair
 import hu.xtn.nova.protocol.e2e.PreKey
 import kotlinx.coroutines.flow.Flow
 
@@ -17,6 +18,8 @@ class StoredPreKey(
     val privateKey: ByteArray,
     val ratchetPrivateKey: ByteArray,
 ) {
+    fun toPreKey() = PreKey(KeyPair(privateKey), KeyPair(ratchetPrivateKey))
+
     companion object {
         fun of(preKey: PreKey) =
             StoredPreKey(preKey.key.public.toHex(), preKey.key.private, preKey.ratchet.private)
@@ -44,6 +47,9 @@ interface KeyDao {
     @Insert
     suspend fun addPreKeys(preKeys: List<StoredPreKey>)
 
+    @Query("SELECT * FROM pre_keys")
+    suspend fun allPreKeys(): List<StoredPreKey>
+
     @Query("SELECT * FROM pre_keys WHERE publicKey = :publicKey")
     suspend fun preKey(publicKey: String): StoredPreKey?
 
@@ -55,6 +61,9 @@ interface KeyDao {
 
     @Query("SELECT * FROM peer_identities WHERE memberId = :memberId")
     fun observeIdentity(memberId: String): Flow<PeerIdentity?>
+
+    @Query("UPDATE peer_identities SET isVerified = :isVerified WHERE memberId = :memberId")
+    suspend fun setVerified(memberId: String, isVerified: Boolean)
 
     @Upsert
     suspend fun putIdentity(identity: PeerIdentity)

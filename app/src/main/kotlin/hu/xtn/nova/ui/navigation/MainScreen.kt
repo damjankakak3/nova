@@ -30,8 +30,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import hu.xtn.nova.R
+import hu.xtn.nova.ui.calls.callsScreen
 import hu.xtn.nova.ui.chats.chatsScreens
 import hu.xtn.nova.ui.conversation.conversationScreens
+import hu.xtn.nova.ui.info.infoScreens
+import hu.xtn.nova.ui.people.peopleScreens
+import hu.xtn.nova.ui.search.searchScreen
+import hu.xtn.nova.ui.settings.settingsScreens
 
 private class Tab(val route: Any, val label: Int, val icon: ImageVector)
 
@@ -58,6 +63,11 @@ fun MainScreen(navController: NavHostController = rememberNavController()) {
             ) {
                 chatsScreens(navController)
                 conversationScreens(navController)
+                infoScreens(navController)
+                peopleScreens(navController)
+                callsScreen(navController)
+                searchScreen(navController)
+                settingsScreens(navController)
             }
             if (currentTab != null) TabBar(currentTab) { navController.openTab(it.route) }
         }

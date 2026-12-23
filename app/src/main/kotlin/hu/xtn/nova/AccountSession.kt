@@ -8,6 +8,7 @@ import hu.xtn.nova.contact.AddressBook
 import hu.xtn.nova.contact.ContactService
 import hu.xtn.nova.contact.PresenceService
 import hu.xtn.nova.data.Counter
+import hu.xtn.nova.device.DeviceService
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.SettingsStore
 import hu.xtn.nova.engine.GroupKeys
@@ -56,6 +57,7 @@ class AccountSession(context: Context, val account: Account, private val setting
     val chats = ChatService(database)
     val presence = PresenceService(account, client, contacts, settings, scope)
     val inbox = Inbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore)
+    val devices = DeviceService(account, client)
     private val outbox = Outbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore, scope)
 
     val files = MediaFiles(context)
@@ -76,6 +78,7 @@ class AccountSession(context: Context, val account: Account, private val setting
         keyExchange.register()
         groups.register()
         inbox.register()
+        devices.register()
         outbox.start()
         media.start(inbox.arrivals)
         MessageTimers(account, client, database, contacts, messageStore, files, scope).start()

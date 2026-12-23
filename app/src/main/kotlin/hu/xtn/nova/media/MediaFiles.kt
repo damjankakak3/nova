@@ -30,6 +30,11 @@ class MediaFiles(private val context: Context) {
         return FileProvider.getUriForFile(context, "${context.packageName}.files", shared)
     }
 
+    fun deleteAll() {
+        directory.listFiles().orEmpty().forEach { it.delete() }
+        photos.listFiles().orEmpty().forEach { it.delete() }
+    }
+
     /** Deletes the files whose messages are gone. New files are spared, as their message may not be stored yet. */
     suspend fun deleteUnused(database: NovaDatabase) {
         val used = database.messages().localFiles().toSet()

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="not_on_viber">Not on Viber.</string>
+    <string name="not_allowed">Only admins can do this.</string>
+    <string name="too_many_members">The group is full.</string>
+    <string name="request_failed">The server refused this.</string>
+    <string name="join_by_link">Join by link</string>
+    <string name="invite_link">Invite link</string>
+    <string name="show_address_book">Show contacts from this phone</string>
+    <string name="no_contacts">No contacts on Viber</string>
+    <string name="group_name">Group name</string>
+    <string name="add_members">Add members</string>
+    <string name="messages">Messages</string>
+    <string name="disappearing_messages">Disappearing messages</string>
+    <string name="off">Off</string>
+    <string name="always">Always</string>
+    <string name="never">Never</string>
+    <string name="on_wifi">On Wi-Fi</string>
+    <string name="rename_group">Rename group</string>
+    <string name="revoke_link">Revoke invite link</string>
+    <string name="chat">Chat</string>
+    <string name="safety_number">Safety number</string>
+    <string name="export_chat">Export chat</string>
+    <string name="clear_history">Clear messages</string>
+    <string name="clear_history_question">Delete all messages in this chat?</string>
+    <string name="block">Block</string>
+    <string name="leave_group">Leave group</string>
+    <string name="leave_group_question">Leave this group?</string>
+    <string name="leave">Leave</string>
+    <string name="delete_chat">Delete chat</string>
+    <string name="media">Media</string>
+    <string name="admin">Admin</string>
+    <string name="owner">Owner</string>
+    <string name="make_admin">Make admin</string>
+    <string name="remove_admin">Remove as admin</string>
+    <string name="remove_from_group">Remove from group</string>
+    <string name="no_safety_number">No messages exchanged yet</string>
+    <string name="verified">Verified</string>
+    <string name="no_calls">No calls</string>
+    <string name="outgoing_call">Outgoing call</string>
+    <string name="incoming_call">Incoming call</string>
+</resources>

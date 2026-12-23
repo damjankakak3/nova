@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance">Megjelenés</string>
+    <string name="theme">Téma</string>
+    <string name="theme_system">Rendszer</string>
+    <string name="theme_light">Világos</string>
+    <string name="theme_dark">Sötét</string>
+    <string name="wallpaper_colors">Háttérkép színei</string>
+    <string name="privacy">Adatvédelem</string>
+    <string name="read_receipts">Olvasási visszajelzés</string>
+    <string name="typing_status">Gépelés jelzése</string>
+    <string name="auto_download">Automatikus letöltés</string>
+    <string name="send_with_enter">Küldés Enterrel</string>
+    <string name="notification_previews">Üzenet szövege az értesítésben</string>
+    <string name="stay_connected">Fogadás a háttérben</string>
+    <string name="account">Fiók</string>
+    <string name="linked_devices">Összekapcsolt eszközök</string>
+    <string name="export_session">Munkamenetfájl exportálása</string>
+    <string name="export_session_warning">Akinél ez a fájl megvan, használhatja a fiókodat.</string>
+    <string name="sign_out">Kijelentkezés</string>
+    <string name="sign_out_question">Kijelentkezel?</string>
+    <string name="sign_out_warning">A telefonon lévő összes üzenet törlődik.</string>
+    <string name="linking_failed">Nem sikerült összekapcsolni az eszközt.</string>
+    <string name="scan_code">Kód beolvasása</string>
+    <string name="no_linked_devices">Nincs összekapcsolt eszköz</string>
+    <string name="unknown_device">Ismeretlen eszköz</string>
+</resources>

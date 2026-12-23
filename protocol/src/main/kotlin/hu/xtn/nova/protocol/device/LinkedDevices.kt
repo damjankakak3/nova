@@ -58,17 +58,6 @@ class LinkedDevices(val isAccepted: Boolean, val devices: List<LinkedDevice>) {
     }
 }
 
-/** Has the server bring the account's other devices up to date. Answered by [DeviceSyncReply]. */
-fun startDeviceSync(sequence: Long): Frame = frame(350) { u32(sequence) }
-
-class DeviceSyncReply(val sequence: Long, val isAccepted: Boolean) {
-    companion object {
-        const val TYPE = 351
-
-        fun read(body: ByteArray) = with(ByteReader(body)) { DeviceSyncReply(u32(), u32() == 0L) }
-    }
-}
-
 /**
  * Encrypted data from another device of this account. Nova cannot use it, but the server repeats it until it
  * is confirmed with [otherDeviceDataAck].

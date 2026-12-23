@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="not_on_viber">Nincs a Viberen.</string>
+    <string name="not_allowed">Ehhez adminnak kell lenned.</string>
+    <string name="too_many_members">A csoport betelt.</string>
+    <string name="request_failed">A szerver elutasította.</string>
+    <string name="join_by_link">Csatlakozás linkkel</string>
+    <string name="invite_link">Meghívó link</string>
+    <string name="show_address_book">A telefon névjegyeinek megjelenítése</string>
+    <string name="no_contacts">Nincs Viberes névjegy</string>
+    <string name="group_name">A csoport neve</string>
+    <string name="add_members">Tagok hozzáadása</string>
+    <string name="messages">Üzenetek</string>
+    <string name="disappearing_messages">Eltűnő üzenetek</string>
+    <string name="off">Kikapcsolva</string>
+    <string name="always">Mindig</string>
+    <string name="never">Soha</string>
+    <string name="on_wifi">Wi-Fin</string>
+    <string name="rename_group">Csoport átnevezése</string>
+    <string name="revoke_link">Meghívó link visszavonása</string>
+    <string name="chat">Csevegés</string>
+    <string name="safety_number">Biztonsági szám</string>
+    <string name="export_chat">Csevegés exportálása</string>
+    <string name="clear_history">Üzenetek törlése</string>
+    <string name="clear_history_question">Törlöd a csevegés összes üzenetét?</string>
+    <string name="block">Letiltás</string>
+    <string name="leave_group">Kilépés a csoportból</string>
+    <string name="leave_group_question">Kilépsz a csoportból?</string>
+    <string name="leave">Kilépés</string>
+    <string name="delete_chat">Csevegés törlése</string>
+    <string name="media">Média</string>
+    <string name="admin">Admin</string>
+    <string name="owner">Tulajdonos</string>
+    <string name="make_admin">Legyen admin</string>
+    <string name="remove_admin">Admin jog elvétele</string>
+    <string name="remove_from_group">Eltávolítás a csoportból</string>
+    <string name="no_safety_number">Még nem váltottatok üzenetet</string>
+    <string name="verified">Ellenőrizve</string>
+    <string name="no_calls">Nincs hívás</string>
+    <string name="outgoing_call">Kimenő hívás</string>
+    <string name="incoming_call">Bejövő hívás</string>
+</resources>

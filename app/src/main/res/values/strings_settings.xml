@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="wallpaper_colors">Wallpaper colors</string>
+    <string name="privacy">Privacy</string>
+    <string name="read_receipts">Read receipts</string>
+    <string name="typing_status">Typing status</string>
+    <string name="auto_download">Automatic download</string>
+    <string name="send_with_enter">Enter sends</string>
+    <string name="notification_previews">Message text in notifications</string>
+    <string name="stay_connected">Receive in the background</string>
+    <string name="account">Account</string>
+    <string name="linked_devices">Linked devices</string>
+    <string name="export_session">Export session file</string>
+    <string name="export_session_warning">Anyone with this file can use your account.</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_question">Sign out?</string>
+    <string name="sign_out_warning">All messages on this phone will be deleted.</string>
+    <string name="linking_failed">The device could not be linked.</string>
+    <string name="scan_code">Scan code</string>
+    <string name="no_linked_devices">No linked devices</string>
+    <string name="unknown_device">Unknown device</string>
+</resources>

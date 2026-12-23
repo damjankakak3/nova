@@ -21,9 +21,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.automirrored.rounded.CallMissed
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.CallMissed
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Pause
@@ -379,7 +379,7 @@ private fun CallContent(message: Message, content: MessageContent.Call, footer: 
     val isMissed = content.durationSeconds == 0L
     IconContent(
         when {
-            isMissed && message.senderId != null -> Icons.Rounded.CallMissed
+            isMissed && message.senderId != null -> Icons.AutoMirrored.Rounded.CallMissed
             content.isVideo -> Icons.Rounded.Videocam
             else -> Icons.Rounded.Call
         },

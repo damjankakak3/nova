@@ -34,7 +34,10 @@ class AppContainer(private val context: Context) {
 
     /** Forgets the account and everything stored for it on this phone. */
     fun signOut() {
-        _session.value?.close()
+        _session.value?.run {
+            close()
+            files.deleteAll()
+        }
         _session.value = null
         NovaDatabase.delete(context)
         accounts.clear()

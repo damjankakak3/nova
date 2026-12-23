@@ -24,11 +24,17 @@ data class Origin(
 /** Applies what other devices did to the stored chats. Call it inside the transaction that decrypted it. */
 class MessageStore(database: NovaDatabase) {
     private val chats = database.chats()
+    private val contacts = database.contacts()
     private val messages = database.messages()
     private val receivedTokens = database.receivedTokens()
 
     /** Returns the message if [action] added a new one. */
-    suspend fun apply(chat: Chat, action: ChatAction, origin: Origin): Message? = when (action) {
+    suspend fun apply(chat: Chat, action: ChatAction, origin: Origin): Message? = when {
+        chat.memberId != null && origin.senderId != null && contacts.find(chat.memberId)?.isBlocked == true -> null
+        else -> applyWanted(chat, action, origin)
+    }
+
+    private suspend fun applyWanted(chat: Chat, action: ChatAction, origin: Origin): Message? = when (action) {
         is ChatAction.NewMessage -> add(chat, action, origin)
         is ChatAction.Resent -> {
             // The original will be delivered again until it is confirmed, but it stays unreadable.

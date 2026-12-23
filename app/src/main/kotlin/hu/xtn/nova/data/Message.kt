@@ -149,6 +149,16 @@ interface MessageDao {
     )
     fun observeLatest(chatId: Long, limit: Int): Flow<List<MessageItem>>
 
+    /** Oldest first. */
+    @Query(
+        """
+        SELECT messages.*, COALESCE(NULLIF(contacts.savedName, ''), contacts.name) AS senderName, contacts.photoId AS senderPhotoId
+        FROM messages LEFT JOIN contacts ON contacts.memberId = messages.senderId
+        WHERE chatId = :chatId ORDER BY sentAt, id
+        """,
+    )
+    suspend fun all(chatId: Long): List<MessageItem>
+
     /** How many messages are at or after a message, to load as many when jumping to it. */
     @Query(
         """
