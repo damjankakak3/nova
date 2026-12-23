@@ -1,5 +1,6 @@
 package hu.xtn.nova.protocol.media
 
+import hu.xtn.nova.protocol.account.toHex
 import hu.xtn.nova.protocol.chat.RemoteFile
 import hu.xtn.nova.protocol.crypto.randomBytes
 import hu.xtn.nova.protocol.transport.DeviceProfile
@@ -277,5 +278,3 @@ private fun InputStream.counting(onRead: (total: Long) -> Unit) = object : Filte
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
         super.read(buffer, offset, length).also { if (it > 0) onRead(total.plus(it).also { sum -> total = sum }) }
 }
-
-private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
