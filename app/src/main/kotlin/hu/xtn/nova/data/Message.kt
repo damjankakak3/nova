@@ -149,6 +149,17 @@ interface MessageDao {
     )
     fun observeLatest(chatId: Long, limit: Int): Flow<List<MessageItem>>
 
+    /** Newest first. */
+    @Query(
+        """
+        SELECT messages.*, COALESCE(NULLIF(contacts.savedName, ''), contacts.name) AS senderName, contacts.photoId AS senderPhotoId
+        FROM messages LEFT JOIN contacts ON contacts.memberId = messages.senderId
+        WHERE chatId = :chatId AND senderId IS NOT NULL AND token > (SELECT readToken FROM chats WHERE id = :chatId)
+        ORDER BY sentAt DESC LIMIT :limit
+        """,
+    )
+    suspend fun unread(chatId: Long, limit: Int): List<MessageItem>
+
     /** Oldest first. */
     @Query(
         """

@@ -1,5 +1,6 @@
 package hu.xtn.nova.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -9,6 +10,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.xtn.nova.container
 import hu.xtn.nova.ui.navigation.MainScreen
@@ -17,8 +20,16 @@ import hu.xtn.nova.ui.theme.NovaTheme
 import hu.xtn.nova.ui.theme.isDark
 
 class MainActivity : ComponentActivity() {
+    private var appIntent by mutableStateOf<AppIntent?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        appIntent = AppIntent.of(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) appIntent = AppIntent.of(intent)
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle()
             val session by container.session.collectAsStateWithLifecycle()
@@ -29,7 +40,7 @@ class MainActivity : ComponentActivity() {
                 key(session) {
                     when (val current = session) {
                         null -> SignInScreen()
-                        else -> CompositionLocalProvider(LocalSession provides current) { MainScreen() }
+                        else -> CompositionLocalProvider(LocalSession provides current) { MainScreen(appIntent) { appIntent = it } }
                     }
                 }
             }

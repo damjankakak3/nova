@@ -19,9 +19,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -30,6 +33,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import hu.xtn.nova.R
+import hu.xtn.nova.ui.AppIntent
+import hu.xtn.nova.ui.AppIntentHandler
+import hu.xtn.nova.ui.AskForPermissions
+import hu.xtn.nova.ui.NovaUriHandler
 import hu.xtn.nova.ui.calls.callsScreen
 import hu.xtn.nova.ui.chats.chatsScreens
 import hu.xtn.nova.ui.conversation.conversationScreens
@@ -48,7 +55,18 @@ private val Tabs = listOf(
 )
 
 @Composable
-fun MainScreen(navController: NavHostController = rememberNavController()) {
+fun MainScreen(intent: AppIntent?, onIntent: (AppIntent?) -> Unit) {
+    val navController = rememberNavController()
+    val browser = LocalUriHandler.current
+    CompositionLocalProvider(LocalUriHandler provides remember(browser) { NovaUriHandler(browser, onIntent) }) {
+        Screens(navController)
+        AppIntentHandler(intent, navController, onHandled = { onIntent(null) })
+    }
+    AskForPermissions()
+}
+
+@Composable
+private fun Screens(navController: NavHostController) {
     val destination = navController.currentBackStackEntryAsState().value?.destination
     val currentTab = Tabs.firstOrNull { destination?.hasRoute(it.route::class) == true }
     Surface(color = MaterialTheme.colorScheme.background) {

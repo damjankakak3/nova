@@ -167,6 +167,11 @@ class ConversationViewModel(
     /** Everything up to now has been seen. */
     fun markRead() = act { service.markRead(chatId) }
 
+    /** While the conversation is on the screen, it needs no notifications. */
+    fun setVisible(isVisible: Boolean) {
+        session.notifications.visibleChatId = if (isVisible) chatId else null
+    }
+
     fun loadOlder() = limit.update { it + PAGE }
 
     fun jumpToQuoted(token: Long) = act { messages.findByToken(chatId, token)?.let { jumpTo(it.id) } }

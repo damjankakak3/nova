@@ -39,4 +39,7 @@
     <string name="no_calls">Nincs hívás</string>
     <string name="outgoing_call">Kimenő hívás</string>
     <string name="incoming_call">Bejövő hívás</string>
+    <string name="background_connection">Háttérkapcsolat</string>
+    <string name="join_group_question">Csatlakozol a csoporthoz?</string>
+    <string name="join">Csatlakozás</string>
 </resources>

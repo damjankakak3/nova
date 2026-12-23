@@ -124,6 +124,16 @@ interface ChatDao {
     @Query("UPDATE chats SET isMarkedUnread = 1 WHERE id = :id")
     suspend fun markUnread(id: Long)
 
+    /** The chats without unread messages. */
+    @Query(
+        """
+        SELECT id FROM chats WHERE NOT EXISTS (
+            SELECT 1 FROM messages WHERE chatId = chats.id AND senderId IS NOT NULL AND token > readToken
+        )
+        """,
+    )
+    fun observeRead(): Flow<List<Long>>
+
     @Query("UPDATE chats SET draft = :draft WHERE id = :id")
     suspend fun setDraft(id: Long, draft: String)
 

@@ -37,6 +37,7 @@ class AppContainer(private val context: Context) {
         _session.value?.run {
             close()
             files.deleteAll()
+            notifications.cancelAll()
         }
         _session.value = null
         NovaDatabase.delete(context)

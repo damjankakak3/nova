@@ -12,10 +12,21 @@ import coil3.request.crossfade
 import coil3.video.VideoFrameDecoder
 import hu.xtn.nova.media.PhotoFetcherFactory
 import hu.xtn.nova.media.ViberPhotoKeyer
+import hu.xtn.nova.notification.ConnectionService
 import java.io.IOException
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 class NovaApp : Application(), SingletonImageLoader.Factory {
     val container by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        val isWanted = combine(container.session, container.settings.settings) { session, settings -> session != null && settings.staysConnected }
+        MainScope().launch { isWanted.distinctUntilChanged().collect { ConnectionService.update(this@NovaApp, it) } }
+    }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .components {

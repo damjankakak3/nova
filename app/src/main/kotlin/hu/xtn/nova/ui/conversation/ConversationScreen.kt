@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -94,12 +95,12 @@ import hu.xtn.nova.ui.navigation.ConversationRoute
 import hu.xtn.nova.ui.navigation.MediaViewerRoute
 import hu.xtn.nova.ui.navigation.VideoNoteRoute
 import hu.xtn.nova.ui.sessionViewModel
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 fun NavGraphBuilder.conversationScreens(navController: NavController) {
     composable<ConversationRoute> { ConversationScreen(it.toRoute(), navController) }
@@ -252,6 +253,10 @@ private fun MarkReadWhileVisible(state: ConversationState, viewModel: Conversati
         .firstOrNull { it.item.message.senderId != null }?.item?.message?.id
     LaunchedEffect(newestIncoming, state.partner?.chat?.isMarkedUnread) {
         if (newestIncoming != null) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { viewModel.markRead() }
+    }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.setVisible(true)
+        onPauseOrDispose { viewModel.setVisible(false) }
     }
 }
 

@@ -8,9 +8,9 @@ import hu.xtn.nova.contact.AddressBook
 import hu.xtn.nova.contact.ContactService
 import hu.xtn.nova.contact.PresenceService
 import hu.xtn.nova.data.Counter
-import hu.xtn.nova.device.DeviceService
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.SettingsStore
+import hu.xtn.nova.device.DeviceService
 import hu.xtn.nova.engine.GroupKeys
 import hu.xtn.nova.engine.Inbox
 import hu.xtn.nova.engine.KeyExchange
@@ -25,6 +25,7 @@ import hu.xtn.nova.media.MediaPreparer
 import hu.xtn.nova.media.MediaService
 import hu.xtn.nova.media.VideoCompressor
 import hu.xtn.nova.media.VoiceRecorder
+import hu.xtn.nova.notification.Notifications
 import hu.xtn.nova.protocol.client.ClientStore
 import hu.xtn.nova.protocol.client.CommunitiesUpdate
 import hu.xtn.nova.protocol.client.ConnectionState
@@ -67,6 +68,7 @@ class AccountSession(context: Context, val account: Account, private val setting
         MediaServer(OkHttpClient(), MediaToken(client)::get, account.profile, account.credentials.udid),
         files, videos, settings, scope,
     )
+    val notifications = Notifications(context, database, settings, scope)
     val preparer = MediaPreparer(context, files, videos)
     val voiceRecorder = VoiceRecorder(context, files)
 
@@ -81,6 +83,7 @@ class AccountSession(context: Context, val account: Account, private val setting
         devices.register()
         outbox.start()
         media.start(inbox.arrivals)
+        notifications.start(inbox.arrivals)
         MessageTimers(account, client, database, contacts, messageStore, files, scope).start()
         ReadReceipts(account, client, database, settings, scope).start()
         scope.launch { client.state.collectLatest { if (it is ConnectionState.Online) catchUp() } }
