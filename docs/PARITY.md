@@ -4,18 +4,19 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 
 | Feature | Nova | Live |
 |---|---|---|
-| Text, replies, forwards, mentions, edits, deleting for everyone | conversation | text |
+| Text, replies, forwards, mentions, edits, deleting for everyone | conversation | all but mentions |
+| Bold, italic, struck and monospaced text, which the development client lacked | conversation | yes |
 | Viber's six reactions, purple heart first; every other emoji | message menu, double tap | yes |
 | Stickers: receiving, sending the seven free packs, recent ones | composer | yes |
-| Polls: making, voting, options that arrive separately | attachment sheet | sending |
-| Links with previews, in all three forms the official apps use | conversation | |
-| Photos, videos, GIFs, files, voice and video messages | attachment sheet, composer | |
-| Location, contact cards | attachment sheet | |
-| Saving files to the phone, sharing them | message menu, viewer | |
-| Message info: sent, delivered, read, seen by | message menu | |
+| Polls: making, voting, options that arrive separately | attachment sheet | all but receiving one |
+| Links with previews, in all three forms the official apps use | conversation | receiving |
+| Photos, videos, GIFs, files, voice and video messages | attachment sheet, composer | sent: photo, video, voice; received: all but a photo |
+| Location, contact cards | attachment sheet | receiving |
+| Saving files to the phone, sharing them | message menu, viewer | saving |
+| Message info: sent, delivered, read, seen by | message menu | sent, delivered |
 | Groups: making, renaming, members, roles, invite links, joining | chat info, new group | reading |
-| Disappearing messages | chat info | |
-| Voice and video calls, group calls, adding people | call screen | |
+| Disappearing messages | chat info | receiving a change |
+| Voice and video calls, group calls, adding people | call screen | outgoing, one to one |
 | Server choice, reconnecting, state of the connection | settings, connection | yes |
 | Safety numbers, repairing broken sessions, asking for a message again | encryption, automatic | yes |
 | Linked devices | settings | |
