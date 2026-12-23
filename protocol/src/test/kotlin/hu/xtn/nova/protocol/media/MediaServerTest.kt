@@ -89,6 +89,18 @@ class MediaServerTest {
     }
 
     @Test
+    fun `the parameters are in the order the server insists on`() = runTest {
+        server.upload(file("source").apply { writeBytes(original) }, FileKind.PHOTO, file("scratch"))
+        server.downloadPhoto("photo", file("photo"))
+        val asked = requests.filter { it.url.host.endsWith("viber.com") }
+        assertEquals(setOf("ALLOC", "GET"), asked.map { it.method }.toSet())
+        for (request in asked) {
+            val names = request.url.query!!.split('&').map { it.substringBefore('=') }
+            assertEquals(names.sorted(), names)
+        }
+    }
+
+    @Test
     fun `a file that was tampered with is not kept`() = runTest {
         val uploaded = server.upload(file("source").apply { writeBytes(original) }, FileKind.PHOTO, file("scratch"))
         storage.getValue("/file")[1000]++

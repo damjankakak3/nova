@@ -187,8 +187,8 @@ class MediaServer(
         if (isForCommunity || kind == FileKind.DOCUMENT) addQueryParameter("ispg", "$isForCommunity")
     }
 
-    private fun url(host: String, path: String, more: HttpUrl.Builder.() -> Unit) =
-        "$host/media/$path".toHttpUrl().newBuilder().apply {
+    private fun url(host: String, path: String, more: HttpUrl.Builder.() -> Unit): HttpUrl {
+        val url = "$host/media/$path".toHttpUrl().newBuilder().apply {
             addQueryParameter("rqvr", "1")
             addQueryParameter("udid", udid.toHex())
             addQueryParameter("sdcc", "0")
@@ -198,6 +198,11 @@ class MediaServer(
             addQueryParameter("xuat", "%08x".format(System.currentTimeMillis() / 1000) + randomBytes(4).toHex())
             more()
         }.build()
+        // The server answers with HTTP 425 unless the parameters are in alphabetical order.
+        return url.newBuilder().query(null).apply {
+            for (name in url.queryParameterNames.sorted()) url.queryParameterValues(name).forEach { addQueryParameter(name, it) }
+        }.build()
+    }
 
     private class TokenRefused : IOException()
 

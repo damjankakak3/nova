@@ -17,8 +17,8 @@ class DeviceProfile(
     val fallbackRatchetKey: ByteArray,
 ) {
     companion object {
-        /** The official Android release whose protocol this client speaks. */
-        const val APP_VERSION = "28.1.1.0"
+        /** The official Android release this client passes for. */
+        const val APP_VERSION = "29.9.0.0"
     }
 }
 

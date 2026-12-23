@@ -170,7 +170,15 @@ class MediaService(
     }
 
     /** The photo with this id, from the cache or from the server. */
-    suspend fun photo(id: String): File = files.photo(id).also { if (!it.exists()) server.downloadPhoto(id, it) }
+    suspend fun photo(id: String): File = files.photo(id).also { file ->
+        if (file.exists()) return@also
+        try {
+            server.downloadPhoto(id, file)
+        } catch (failure: IOException) {
+            Log.i("Nova", "no photo of a person or group", failure)
+            throw failure
+        }
+    }
 
     private suspend fun track(messageId: Long, transfer: suspend (onProgress: (Float) -> Unit) -> Unit) {
         fun set(state: Transfer?) = _transfers.update { if (state == null) it - messageId else it + (messageId to state) }
