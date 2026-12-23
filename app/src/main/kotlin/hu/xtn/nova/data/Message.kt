@@ -188,6 +188,12 @@ interface MessageDao {
     @Query("UPDATE messages SET localFile = :localFile WHERE id = :id")
     suspend fun setLocalFile(id: Long, localFile: String?)
 
+    @Query("UPDATE messages SET content = :content WHERE id = :id")
+    suspend fun updateContent(id: Long, content: MessageContent)
+
+    @Query("SELECT localFile FROM messages WHERE localFile IS NOT NULL")
+    suspend fun localFiles(): List<String>
+
     /** Starts the timer of disappearing messages once they have been read. */
     @Query(
         """
@@ -201,8 +207,8 @@ interface MessageDao {
     @Query("SELECT MIN(expiresAt) FROM messages")
     fun observeNextExpiry(): Flow<Long?>
 
-    @Query("SELECT * FROM messages WHERE expiresAt <= :now")
-    suspend fun expired(now: Long): List<Message>
+    @Query("DELETE FROM messages WHERE expiresAt <= :now")
+    suspend fun deleteExpired(now: Long)
 
     @Query("DELETE FROM messages WHERE id IN (:ids)")
     suspend fun delete(ids: List<Long>)

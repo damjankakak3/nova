@@ -13,6 +13,9 @@ import hu.xtn.nova.protocol.chat.ChatAction
 import hu.xtn.nova.protocol.chat.Mention
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.Quote
+import hu.xtn.nova.protocol.chat.RemoteFile
+import hu.xtn.nova.protocol.chat.remoteFile
+import hu.xtn.nova.protocol.chat.withFile
 
 /**
  * Everything a user can do in a chat. Changes are stored at once and shown immediately; the outbox tells
@@ -59,11 +62,12 @@ class ChatService(private val database: NovaDatabase) {
         enqueue(chatId, messageId, content)
     }
 
+    /** Sends a copy of [message], whose file has to be on this phone. */
     suspend fun forward(message: Message, chatIds: List<Long>) = chatIds.forEach { chatId ->
         val content = when (val original = message.content) {
             is MessageContent.Text -> original.copy(mentions = emptyList())
             is MessageContent.Poll -> original.copy(options = original.options.map { it.copy(token = 0) })
-            else -> original
+            else -> original.remoteFile?.let { original.withFile(RemoteFile(name = it.name, size = it.size, kind = it.kind)) } ?: original
         }
         send(chatId, content, localFile = message.localFile, thumbnail = message.thumbnail, isForwarded = true)
     }
@@ -142,7 +146,7 @@ class ChatService(private val database: NovaDatabase) {
             content.options.indices.filter { content.options[it].token == 0L }
                 .forEach { outbox.add(OutboxEntry(chatId = chatId, action = PendingAction.SendPollOption(messageId, it))) }
         }
-        val needsUpload = content is MessageContent.Media && !content.file.isUploaded
+        val needsUpload = content.remoteFile?.isUploaded == false
         outbox.add(OutboxEntry(chatId = chatId, action = PendingAction.SendMessage(messageId), isReady = !needsUpload))
     }
 

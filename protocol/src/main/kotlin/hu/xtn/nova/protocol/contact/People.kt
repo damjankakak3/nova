@@ -13,7 +13,7 @@ class Person(
     /** Sometimes empty or without the leading "+". */
     val phone: String,
     val name: String,
-    /** See [profilePhotoUrl]. */
+    /** See `MediaServer.downloadPhoto`. */
     val photoId: String?,
 )
 

@@ -19,22 +19,28 @@ import hu.xtn.nova.engine.Outbox
 import hu.xtn.nova.engine.ReadReceipts
 import hu.xtn.nova.engine.runCatchingNetwork
 import hu.xtn.nova.group.GroupService
+import hu.xtn.nova.media.MediaFiles
+import hu.xtn.nova.media.MediaPreparer
+import hu.xtn.nova.media.MediaService
+import hu.xtn.nova.media.VideoCompressor
+import hu.xtn.nova.media.VoiceRecorder
 import hu.xtn.nova.protocol.client.ClientStore
 import hu.xtn.nova.protocol.client.CommunitiesUpdate
 import hu.xtn.nova.protocol.client.ConnectionState
 import hu.xtn.nova.protocol.client.ViberClient
+import hu.xtn.nova.protocol.media.MediaServer
+import hu.xtn.nova.protocol.media.MediaToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import java.io.File
+import okhttp3.OkHttpClient
 
 /** Everything that exists only while an account is signed in. */
 class AccountSession(context: Context, val account: Account, settings: SettingsStore) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val mediaDirectory = File(context.filesDir, "media")
 
     val database = NovaDatabase.open(context)
     private val counters = Counters(database)
@@ -52,6 +58,16 @@ class AccountSession(context: Context, val account: Account, settings: SettingsS
     val inbox = Inbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore)
     private val outbox = Outbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore, scope)
 
+    val files = MediaFiles(context)
+    private val videos = VideoCompressor(context)
+    val media = MediaService(
+        context, client, database,
+        MediaServer(OkHttpClient(), MediaToken(client)::get, account.profile, account.credentials.udid),
+        files, videos, settings, scope,
+    )
+    val preparer = MediaPreparer(context, files, videos)
+    val voiceRecorder = VoiceRecorder(context, files)
+
     init {
         client.on(CommunitiesUpdate.TYPE) { counters.setCommunitiesCursor(CommunitiesUpdate.read(it).cursor) }
         contacts.register()
@@ -60,7 +76,8 @@ class AccountSession(context: Context, val account: Account, settings: SettingsS
         groups.register()
         inbox.register()
         outbox.start()
-        MessageTimers(account, client, database, contacts, messageStore, mediaDirectory, scope).start()
+        media.start(inbox.arrivals)
+        MessageTimers(account, client, database, contacts, messageStore, files, scope).start()
         ReadReceipts(account, client, database, settings, scope).start()
         scope.launch { client.state.collectLatest { if (it is ConnectionState.Online) catchUp() } }
         client.start(scope)
@@ -70,6 +87,7 @@ class AccountSession(context: Context, val account: Account, settings: SettingsS
         runCatchingNetwork { groups.recover() }
         contacts.refreshSelf()
         runCatchingNetwork { contacts.syncAddressBook() }
+        files.deleteUnused(database)
         database.receivedTokens().prune(before = System.currentTimeMillis() - TOKEN_MEMORY_MS)
     }
 

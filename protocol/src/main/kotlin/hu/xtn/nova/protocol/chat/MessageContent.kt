@@ -110,6 +110,23 @@ data class RemoteFile(
     val isUploaded: Boolean get() = objectId != 0L || downloadId.isNotEmpty()
 }
 
+val MessageContent.remoteFile: RemoteFile?
+    get() = when (this) {
+        is MessageContent.Media -> file
+        is MessageContent.Gif -> file
+        else -> null
+    }
+
+fun MessageContent.withFile(file: RemoteFile): MessageContent = when (this) {
+    is MessageContent.Photo -> copy(file = file)
+    is MessageContent.Video -> copy(file = file)
+    is MessageContent.VideoNote -> copy(file = file)
+    is MessageContent.Voice -> copy(file = file)
+    is MessageContent.Document -> copy(file = file)
+    is MessageContent.Gif -> copy(file = file)
+    else -> this
+}
+
 /** A member mentioned at [start] until [end] of a text. [memberId] is empty when everyone is meant. */
 @Serializable
 data class Mention(val start: Int, val end: Int, val memberId: String = "")

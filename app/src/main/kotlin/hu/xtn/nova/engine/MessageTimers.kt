@@ -5,6 +5,7 @@ import hu.xtn.nova.account.Account
 import hu.xtn.nova.contact.ContactService
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.ReceivedToken
+import hu.xtn.nova.media.MediaFiles
 import hu.xtn.nova.protocol.chat.EventKind
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.TimerEvent
@@ -14,7 +15,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import java.io.File
 
 /** Takes note of the timers others set, and deletes messages whose time is up. */
 class MessageTimers(
@@ -23,7 +23,7 @@ class MessageTimers(
     private val database: NovaDatabase,
     private val contacts: ContactService,
     private val messageStore: MessageStore,
-    private val mediaDirectory: File,
+    private val files: MediaFiles,
     private val scope: CoroutineScope,
 ) {
     private val chats = database.chats()
@@ -41,9 +41,8 @@ class MessageTimers(
     }
 
     private suspend fun deleteExpired() {
-        val expired = messages.expired(System.currentTimeMillis())
-        expired.mapNotNull { it.localFile }.forEach { File(mediaDirectory, it).delete() }
-        messages.delete(expired.map { it.id })
+        messages.deleteExpired(System.currentTimeMillis())
+        files.deleteUnused(database)
     }
 
     private suspend fun receive(event: TimerEvent) {

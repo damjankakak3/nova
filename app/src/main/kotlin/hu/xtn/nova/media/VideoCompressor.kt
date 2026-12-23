@@ -1,0 +1,93 @@
+package hu.xtn.nova.media
+
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.Effect
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.FrameDropEffect
+import androidx.media3.effect.Presentation
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
+import hu.xtn.nova.media.Thumbnails.use
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.math.min
+
+class VideoSize(val width: Int, val height: Int, val durationMs: Long)
+
+/** Makes videos small enough to send, in a format every phone can play. */
+class VideoCompressor(private val context: Context) {
+    fun measure(video: File): VideoSize? = MediaMetadataRetriever().use { retriever ->
+        try {
+            retriever.setDataSource(video.path)
+        } catch (_: RuntimeException) {
+            return null // not a video
+        }
+        fun number(key: Int) = retriever.extractMetadata(key)?.toLongOrNull() ?: 0
+        val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt()
+        val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt()
+        val isTurned = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0L
+        val duration = number(MediaMetadataRetriever.METADATA_KEY_DURATION)
+        if (width == 0) null else if (isTurned) VideoSize(height, width, duration) else VideoSize(width, height, duration)
+    }
+
+    /** Whether [video] would be a waste of data if it was sent as it is. */
+    fun isWorthIt(video: File, size: VideoSize): Boolean =
+        size.durationMs > 0 && (video.length() * 8_000 / size.durationMs > ACCEPTED_BITRATE || min(size.width, size.height) > 1080)
+
+    suspend fun compress(video: File, size: VideoSize, target: File) {
+        val bitrate = min(TARGET_BITRATE, SIZE_LIMIT * 8_000 / size.durationMs.coerceAtLeast(1) - AUDIO_BITRATE)
+        if (bitrate < LOWEST_BITRATE) throw IOException("the video is too long")
+        val side = min(min(size.width, size.height), if (bitrate > 1_200_000) 720 else 480)
+        val height = size.height * side / min(size.width, size.height) / 2 * 2
+        withContext(Dispatchers.Main) { export(video, height, bitrate.toInt(), target) }
+    }
+
+    @OptIn(UnstableApi::class)
+    private suspend fun export(video: File, height: Int, bitrate: Int, target: File) = suspendCancellableCoroutine { continuation ->
+        val effects = listOf<Effect>(FrameDropEffect.createDefaultFrameDropEffect(30f), Presentation.createForHeight(height))
+        val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(video))).setEffects(Effects(emptyList(), effects)).build()
+        val composition = Composition.Builder(EditedMediaItemSequence.Builder(item).build())
+            .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+            .build()
+        val encoders = DefaultEncoderFactory.Builder(context)
+            .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate).build())
+            .build()
+        val transformer = Transformer.Builder(context)
+            .setVideoMimeType(MimeTypes.VIDEO_H264)
+            .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .setEncoderFactory(encoders)
+            .addListener(object : Transformer.Listener {
+                override fun onCompleted(composition: Composition, result: ExportResult) = continuation.resume(Unit)
+                override fun onError(composition: Composition, result: ExportResult, failure: ExportException) =
+                    continuation.resumeWithException(IOException("the video cannot be compressed", failure))
+            })
+            .build()
+        transformer.start(composition, target.path)
+        continuation.invokeOnCancellation { context.mainExecutor.execute(transformer::cancel) }
+    }
+
+    private companion object {
+        const val SIZE_LIMIT = 90L * 1024 * 1024
+        const val ACCEPTED_BITRATE = 4_000_000L
+        const val TARGET_BITRATE = 2_500_000L
+        const val LOWEST_BITRATE = 200_000L
+        const val AUDIO_BITRATE = 160_000L
+    }
+}
