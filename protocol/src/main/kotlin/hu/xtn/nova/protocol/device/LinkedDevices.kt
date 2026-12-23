@@ -53,7 +53,7 @@ class LinkedDevices(val isAccepted: Boolean, val devices: List<LinkedDevice>) {
             val appVersion = string()
             val kind = DeviceKind.of(i32())
             val name = string().ifBlank { osName }
-            return LinkedDevice(udid, kind, name, osVersion, appVersion, lastLoginMs = u64() * 1000, location = string())
+            return LinkedDevice(udid, kind, name, osVersion, appVersion, lastLoginMs = time(), location = string())
         }
     }
 }

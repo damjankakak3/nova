@@ -32,6 +32,9 @@ class ByteReader(private val data: ByteArray, private var position: Int = 0) {
     /** All 64 bits; server tokens use the full range, so compare them with [ULong] semantics. */
     fun u64(): Long = number(8)
 
+    /** A moment in milliseconds. The server sends some in seconds and some in milliseconds, even in the same field. */
+    fun time(): Long = u64().let { if (it < LATEST_SECONDS) it * 1000 else it }
+
     /** A u16-prefixed, NUL-terminated UTF-8 string. A zero prefix means an empty string. */
     fun string(): String {
         val encoded = raw(u16())
@@ -68,5 +71,10 @@ class ByteReader(private val data: ByteArray, private var position: Int = 0) {
         for (i in 0 until size) value = value or ((data[position + i].toLong() and 0xff) shl (8 * i))
         position += size
         return value
+    }
+
+    private companion object {
+        /** Far in the future in seconds, long ago in milliseconds. */
+        const val LATEST_SECONDS = 100_000_000_000L
     }
 }

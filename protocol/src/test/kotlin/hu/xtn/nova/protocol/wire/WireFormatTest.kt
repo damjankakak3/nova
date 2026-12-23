@@ -28,6 +28,15 @@ class WireFormatTest {
     }
 
     @Test
+    fun `times come in seconds and in milliseconds`() {
+        with(ByteReader(buildBytes { u64(1_798_064_802).u64(1_798_064_802_085).u64(0) })) {
+            assertEquals(1_798_064_802_000, time())
+            assertEquals(1_798_064_802_085, time())
+            assertEquals(0, time())
+        }
+    }
+
+    @Test
     fun `a corrupt count is rejected before anything is read`() {
         val reader = ByteReader(buildBytes { u32(0xffffffff).u32(1) })
         assertFailsWith<MalformedMessage> { reader.list32(4) { u32() } }

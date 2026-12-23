@@ -125,7 +125,7 @@ class MissedCall(
     /** Empty if the server does not tell. */
     val callerName: String,
     val isVideo: Boolean,
-    val calledAtSeconds: Long,
+    val calledAtMs: Long,
     val reason: Reason,
     /** Null for a one-to-one call. */
     val group: MissedGroupCall?,
@@ -144,10 +144,10 @@ class MissedCall(
             val callerName = stringOrDefault()
             val isVideo = u8OrDefault() == VIDEO
             stringOrDefault() // virtual number
-            val calledAtSeconds = u64OrDefault()
+            val calledAtMs = if (hasMore) time() else 0
             val group = if (hasMore) MissedGroupCall.read(this) else null
             u8OrDefault() // kind of relay
-            MissedCall(token, callerId, callerName, isVideo, calledAtSeconds, reasonOf(u8OrDefault()), group)
+            MissedCall(token, callerId, callerName, isVideo, calledAtMs, reasonOf(u8OrDefault()), group)
         }
 
         internal fun reasonOf(code: Int) = Reason.entries.getOrElse(code) { Reason.MISSED }
@@ -193,7 +193,7 @@ class MissedCalls(val calls: List<MissedCall>) {
 
         private fun ByteReader.missedCall(): MissedCall {
             val callerId = string()
-            val calledAtSeconds = u64()
+            val calledAtMs = time()
             val token = u64()
             skip(2) // flags
             val callerNumber = string()
@@ -201,7 +201,7 @@ class MissedCalls(val calls: List<MissedCall>) {
             string() // virtual number
             val reason = MissedCall.reasonOf(u8())
             val group = MissedGroupCall.read(ByteReader(bytes()))
-            return MissedCall(token, callerId.ifEmpty { callerNumber }, "", isVideo, calledAtSeconds, reason, group)
+            return MissedCall(token, callerId.ifEmpty { callerNumber }, "", isVideo, calledAtMs, reason, group)
         }
     }
 }

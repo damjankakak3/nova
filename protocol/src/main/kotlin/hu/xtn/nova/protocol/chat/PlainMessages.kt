@@ -25,7 +25,7 @@ class PlainDirectMessage(
             skip(20) // udid
             val token = u64()
             val text = string()
-            val sentAtMs = u64() * 1000
+            val sentAtMs = time()
             val flags = u32()
             u32OrDefault() // sender's sequence
             val longitude = u32OrDefault().toInt()
@@ -74,7 +74,7 @@ class PlainGroupMessage(
             val token = u64()
             val senderId = string()
             val text = string()
-            val sentAtMs = u64() * 1000
+            val sentAtMs = time()
             val flags = u32()
             u32() // sender's sequence
             val senderName = string()

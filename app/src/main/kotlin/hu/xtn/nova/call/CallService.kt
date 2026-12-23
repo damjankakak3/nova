@@ -238,7 +238,7 @@ class CallService(
         if (group != null && group.state != MissedGroupCall.State.MISSED) return
         val senderId = contacts.resolve(missed.callerId)
         val content = MessageContent.Call(missed.isVideo || group?.isVideo == true, 0, isGroup = group != null)
-        store.addCall(chat, content, Origin(missed.token, senderId, missed.calledAtSeconds * 1000))?.let { _missed.emit(it) }
+        store.addCall(chat, content, Origin(missed.token, senderId, missed.calledAtMs))?.let { _missed.emit(it) }
     }
 
     private fun onMembers(token: Long, members: List<CallMember>) {

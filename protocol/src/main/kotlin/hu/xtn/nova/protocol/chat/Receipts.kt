@@ -20,7 +20,7 @@ class DeliveryReceipt(
         fun read(body: ByteArray) = with(ByteReader(body)) {
             skip(20) // udid
             val token = u64()
-            val timeMs = u64() * 1000
+            val timeMs = time()
             u32OrDefault() // sequence of the message
             val flags = u32OrDefault()
             DeliveryReceipt(token, timeMs, isRead = flags and READ != 0L, needsAck = flags and NO_ACK == 0L)

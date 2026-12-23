@@ -125,7 +125,7 @@ class IncomingGroupReaction(
             val memberId = string()
             val flags = u32()
             val isSet = u8() != 0
-            val timeMs = u64() * 1000
+            val timeMs = time()
             u32OrDefault() // kind of action
             val code = u32OrDefault().toInt()
             val previousCode = u32OrDefault().toInt()

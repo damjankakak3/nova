@@ -77,7 +77,7 @@ class SeenByReply(val sequence: Long, val people: List<SeenBy>?) {
             val messages = list(14) {
                 u64() // token
                 val isKnown = u32() == 0L
-                list(10) { SeenBy(string(), u64() * 1000) }.takeIf { isKnown }
+                list(10) { SeenBy(string(), time()) }.takeIf { isKnown }
             }
             SeenByReply(sequence, messages.firstOrNull()?.takeIf { isAccepted })
         }

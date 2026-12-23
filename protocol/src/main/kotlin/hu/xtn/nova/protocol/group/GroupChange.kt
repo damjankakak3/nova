@@ -48,7 +48,7 @@ class GroupChange(
             skip(20) // udid
             val groupId = u64()
             val token = u64()
-            val timeMs = u64() * 1000
+            val timeMs = time()
             skip(4) // flags
             val memberId = string()
             val kind = kindOf(u32())

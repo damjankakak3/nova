@@ -13,14 +13,13 @@ private fun tokenQuery(sequence: Long): Frame = frame(834) { u32(sequence) }
 private class TokenReply(val sequence: Long, val token: String, val expiresAtMs: Long) {
     companion object {
         const val TYPE = 835
-        private const val LATEST_SECONDS = 100_000_000_000L
 
         fun read(body: ByteArray) = with(ByteReader(body)) {
             val isAccepted = u8() == 0
             val sequence = u32()
             val token = string()
-            val expiry = u64() // in seconds or milliseconds
-            TokenReply(sequence, if (isAccepted) token else "", if (expiry < LATEST_SECONDS) expiry * 1000 else expiry)
+            val expiresAtMs = time()
+            TokenReply(sequence, if (isAccepted) token else "", expiresAtMs)
         }
     }
 }
