@@ -2,8 +2,10 @@ package hu.xtn.nova.ui.conversation
 
 import android.text.format.Formatter
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,7 +87,7 @@ fun MessageContentView(
     if (message.isDeleted) return DeletedText(footer)
     when (val content = message.content) {
         is MessageContent.Text ->
-            if (message.hasBubble) TextContent(content, footer) else Standalone(footer) { Text(content.text, fontSize = 44.sp, lineHeight = 52.sp) }
+            if (message.hasBubble) TextContent(content, onLongClick = { actions.longClick(message) }, footer) else Standalone(footer) { Text(content.text, fontSize = 44.sp, lineHeight = 52.sp) }
         is MessageContent.Photo -> Picture(message, file, transfer, content.width, content.height, content.caption, footer)
         is MessageContent.Video ->
             Picture(message, file, transfer, content.width, content.height, content.caption, footer, content.durationMs)
@@ -135,20 +137,21 @@ private fun Standalone(footer: @Composable () -> Unit, content: @Composable () -
     }
 
 @Composable
-private fun TextContent(content: MessageContent.Text, footer: @Composable () -> Unit) {
+private fun TextContent(content: MessageContent.Text, onLongClick: () -> Unit, footer: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        content.link?.takeIf { it.title.isNotEmpty() || it.imageUrl.isNotEmpty() }?.let { LinkCard(it) }
+        content.link?.takeIf { it.title.isNotEmpty() || it.imageUrl.isNotEmpty() }?.let { LinkCard(it, onLongClick) }
         MessageText(content.text, content.mentions, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = LocalBubbleSpacing.current.inside.dp), footer)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LinkCard(link: LinkPreview) {
+private fun LinkCard(link: LinkPreview, onLongClick: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     Column(
         Modifier.padding(6.dp).fillMaxWidth().clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
-            .clickable { runCatching { uriHandler.openUri(link.url) } },
+            .combinedClickable(onLongClick = onLongClick) { runCatching { uriHandler.openUri(link.url) } },
     ) {
         if (link.imageUrl.isNotEmpty()) {
             AsyncImage(link.imageUrl, null, Modifier.fillMaxWidth().height(140.dp), contentScale = ContentScale.Crop)
@@ -395,6 +398,7 @@ private fun CallContent(message: Message, content: MessageContent.Call, footer: 
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PollContent(
     message: Message,
@@ -411,7 +415,7 @@ private fun PollContent(
             val isChosen = votes[index].any { it.memberId.isEmpty() }
             Column(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraSmall)
-                    .clickable(enabled = option.token != 0L) { actions.vote(message, option.token) }.padding(vertical = 5.dp),
+                    .combinedClickable(onLongClick = { actions.longClick(message) }) { if (option.token != 0L) actions.vote(message, option.token) }.padding(vertical = 5.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -20,14 +20,14 @@ import hu.xtn.nova.protocol.chat.MessageContent
 
 /** What a message is about in one line, for lists, quotes and notifications. */
 fun MessageContent.preview(context: Context): String {
-    fun or(text: String, label: Int) = text.ifBlank { context.getString(label) }
+    fun or(text: String, label: Int) = formatted(text).text.ifBlank { context.getString(label) }
     return when (this) {
-        is MessageContent.Text -> text
+        is MessageContent.Text -> formatted(text).text
         is MessageContent.Photo -> or(caption, R.string.photo)
         is MessageContent.Video -> or(caption, R.string.video)
         is MessageContent.VideoNote -> context.getString(R.string.video_note)
         is MessageContent.Voice -> context.getString(R.string.voice_message) + " " + formatDuration(durationMs)
-        is MessageContent.Document -> or(file.name, R.string.file)
+        is MessageContent.Document -> file.name.ifBlank { context.getString(R.string.file) }
         is MessageContent.Gif -> context.getString(R.string.gif)
         is MessageContent.Sticker -> context.getString(R.string.sticker)
         is MessageContent.Location -> or(address, R.string.location)

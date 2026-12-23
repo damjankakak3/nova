@@ -120,7 +120,7 @@ private fun LastLine(summary: ChatSummary, isTyping: Boolean, modifier: Modifier
             }
             message == null -> buildAnnotatedString { }
             else -> {
-                if (message.senderId == null && message.content !is MessageContent.Event) StatusIcon(message.status, color)
+                if (message.senderId == null && message.content !is MessageContent.Event && message.content !is MessageContent.Call) StatusIcon(message.status, color)
                 if (!message.isDeleted) message.content.icon?.let { Icon(it, null, Modifier.size(16.dp), color) }
                 val sender = summary.lastSenderName?.takeIf { summary.chat.isGroup && message.content !is MessageContent.Event }
                 buildAnnotatedString {

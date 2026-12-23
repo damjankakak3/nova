@@ -75,7 +75,8 @@ private val Small = 5.dp
 fun MessageBubble(
     row: ConversationRow.Bubble,
     isGroup: Boolean,
-    ownId: String,
+    /** The name of who wrote the quoted message, or null if it was this account. */
+    authorOf: (Quote) -> String?,
     actions: MessageActions,
     content: @Composable (footer: @Composable () -> Unit) -> Unit,
 ) {
@@ -111,7 +112,7 @@ fun MessageBubble(
                 Column(Modifier.width(IntrinsicSize.Max)) {
                     if (isGroup && !isOwn && row.startsRun && message.hasBubble) SenderName(name)
                     if (message.isForwarded && !message.isDeleted) ForwardedLabel()
-                    message.quote?.takeIf { !message.isDeleted }?.let { QuoteView(it, ownId, actions::openQuoted) }
+                    message.quote?.takeIf { !message.isDeleted }?.let { QuoteView(it, authorOf(it), actions::openQuoted) }
                     content { MessageFooter(message) }
                 }
             }
@@ -166,14 +167,14 @@ private fun ForwardedLabel() = Row(
 }
 
 @Composable
-private fun QuoteView(quote: Quote, ownId: String, onOpen: (token: Long) -> Unit) {
+private fun QuoteView(quote: Quote, author: String?, onOpen: (token: Long) -> Unit) {
     Surface(
         onClick = { onOpen(quote.token) },
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
         modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp).fillMaxWidth(),
     ) {
-        QuoteContent(quote.senderName.takeIf { quote.senderId != ownId }, quote.content)
+        QuoteContent(author, quote.content)
     }
 }
 
@@ -212,7 +213,7 @@ fun MessageFooter(message: Message, color: Color = MaterialTheme.colorScheme.onS
         if (message.isRetracted) Text(stringResource(R.string.deleted), style = style, color = MaterialTheme.colorScheme.error)
         if (message.editedAt != null) Text(stringResource(R.string.edited), style = style, color = color)
         Text(formatTime(LocalContext.current, message.sentAt), style = style, color = color)
-        if (message.senderId == null && !message.isDeleted) StatusIcon(message.status, color, Modifier.size(15.dp))
+        if (message.senderId == null && !message.isDeleted && message.content !is MessageContent.Call) StatusIcon(message.status, color, Modifier.size(15.dp))
     }
 }
 

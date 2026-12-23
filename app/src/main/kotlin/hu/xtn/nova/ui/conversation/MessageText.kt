@@ -13,12 +13,16 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import hu.xtn.nova.protocol.chat.Mention
+import hu.xtn.nova.ui.components.TextFormat
+import hu.xtn.nova.ui.components.formatted
 
-/** A message's text with its links and mentions, and a [footer] that shares the last line if there is room. */
+/** A message's text with its formats, links and mentions, and a [footer] that shares the last line if there is room. */
 @Composable
 fun MessageText(text: String, mentions: List<Mention>, modifier: Modifier = Modifier, footer: @Composable () -> Unit) {
     val accent = MaterialTheme.colorScheme.tertiary
@@ -46,8 +50,11 @@ fun MessageText(text: String, mentions: List<Mention>, modifier: Modifier = Modi
     }
 }
 
-private fun annotate(text: String, mentions: List<Mention>, accent: Color): AnnotatedString {
+private fun annotate(source: String, mentions: List<Mention>, accent: Color): AnnotatedString {
+    val formatted = formatted(source)
+    val text = formatted.text
     val builder = AnnotatedString.Builder(text)
+    formatted.ranges.forEach { builder.addStyle(it.format.style, it.start, it.end) }
     val linkStyle = TextLinkStyles(SpanStyle(accent, textDecoration = TextDecoration.Underline))
     fun link(pattern: java.util.regex.Pattern, address: (String) -> String?) {
         val matcher = pattern.matcher(text)
@@ -65,11 +72,19 @@ private fun annotate(text: String, mentions: List<Mention>, accent: Color): Anno
     }
     link(Patterns.EMAIL_ADDRESS) { "mailto:$it" }
     link(PhonePattern) { "tel:" + it.filter { c -> c.isDigit() || c == '+' } }
-    mentions.filter { it.start in 0..<it.end && it.end <= text.length }.forEach {
-        builder.addStyle(SpanStyle(accent, fontWeight = FontWeight.Medium), it.start, it.end)
+    mentions.filter { it.start in 0..<it.end && it.end <= source.length }.forEach {
+        builder.addStyle(SpanStyle(accent, fontWeight = FontWeight.Medium), formatted.shifted(it.start), formatted.shifted(it.end))
     }
     return builder.toAnnotatedString()
 }
+
+private val TextFormat.style: SpanStyle
+    get() = when (this) {
+        TextFormat.BOLD -> SpanStyle(fontWeight = FontWeight.Bold)
+        TextFormat.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
+        TextFormat.STRIKETHROUGH -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+        TextFormat.MONOSPACE -> SpanStyle(fontFamily = FontFamily.Monospace)
+    }
 
 /** Only numbers in international format, as others are often something else. */
 private val PhonePattern = java.util.regex.Pattern.compile("(?<![\\w+])\\+\\d(?:[ /()-]{0,2}\\d){7,13}(?!\\w)")

@@ -58,4 +58,6 @@
     <string name="deleted">Deleted</string>
     <string name="add_contact">Add to contacts</string>
     <string name="waiting_for_group_key">Waiting for the group key</string>
+    <string name="saved">Saved</string>
+    <string name="not_saved">Could not be saved</string>
 </resources>

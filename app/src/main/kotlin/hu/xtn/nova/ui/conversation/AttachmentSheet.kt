@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -156,7 +157,7 @@ fun CaptionDialog(uris: List<Uri>, onSend: (caption: String) -> Unit, onDismiss:
                         AsyncImage(
                             uri,
                             null,
-                            Modifier.size(if (uris.size == 1) 260.dp else 140.dp).clip(MaterialTheme.shapes.small),
+                            (if (uris.size == 1) Modifier.sizeIn(maxWidth = 280.dp, maxHeight = 300.dp) else Modifier.size(140.dp)).clip(MaterialTheme.shapes.small),
                             contentScale = if (uris.size == 1) ContentScale.Fit else ContentScale.Crop,
                         )
                     }

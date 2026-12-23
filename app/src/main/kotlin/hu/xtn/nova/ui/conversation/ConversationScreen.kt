@@ -83,6 +83,7 @@ import hu.xtn.nova.data.Message
 import hu.xtn.nova.media.Transfer
 import hu.xtn.nova.media.ViberPhoto
 import hu.xtn.nova.protocol.chat.MessageContent
+import hu.xtn.nova.protocol.chat.Quote
 import hu.xtn.nova.protocol.chat.remoteFile
 import hu.xtn.nova.protocol.client.ConnectionState
 import hu.xtn.nova.ui.LocalSession
@@ -241,6 +242,11 @@ private fun ConversationScreen(route: ConversationRoute, navController: NavContr
                     MessageAction.COPY -> context.copy(message.text)
                     MessageAction.EDIT -> viewModel.edit(message)
                     MessageAction.FORWARD -> overlay = Overlay.Forward(listOf(message))
+                    MessageAction.SAVE -> scope.launch {
+                        val file = viewModel.file(message)
+                        val isSaved = CanSaveToPhone && file != null && context.saveToPhone(file, message.content.remoteFile?.name.orEmpty())
+                        snackbar.showSnackbar(context.getString(if (isSaved) R.string.saved else R.string.not_saved))
+                    }
                     MessageAction.SHARE -> message.content.remoteFile?.let { file ->
                         viewModel.share(message, file.name)?.let { context.share(it, file.name) }
                     }
@@ -334,7 +340,7 @@ private fun MessageList(
                         )
                         val canReply = partner.isReachable && message.token != null && !message.isDeleted && state.selected.isEmpty()
                         SwipeToReply(canReply, { viewModel.reply(message) }, Modifier.background(background)) {
-                            MessageBubble(row, partner.chat.isGroup, viewModel.ownId, actions) { footer ->
+                            MessageBubble(row, partner.chat.isGroup, { authorOf(it, partner, viewModel.ownId) }, actions) { footer ->
                                 val file = remember(message.id, message.localFile) { viewModel.file(message) }
                                 MessageContentView(message, file, transfers[message.id], state.reactions, viewModel.player, actions, footer)
                             }
@@ -345,6 +351,10 @@ private fun MessageList(
         }
     }
 }
+
+private fun authorOf(quote: Quote, partner: Partner, ownId: String): String? =
+    if (quote.senderId.isEmpty() || quote.senderId == ownId) null
+    else partner.nameOf(quote.senderId)?.ifEmpty { null } ?: quote.senderName
 
 private fun nameOf(memberId: String, partner: Partner, ownId: String, context: Context): String =
     if (memberId == ownId) context.getString(R.string.you).lowercase()

@@ -54,7 +54,7 @@ fun MessageInfoSheet(
             InfoRow(stringResource(R.string.status_sent), formatDateTime(context, message.sentAt))
             message.deliveredAt?.let { InfoRow(stringResource(R.string.status_delivered), formatDateTime(context, it)) }
             message.readAt?.let { InfoRow(stringResource(R.string.status_read), formatDateTime(context, it)) }
-            message.editedAt?.let { InfoRow(stringResource(R.string.edited), formatDateTime(context, it)) }
+            message.editedAt?.let { InfoRow(stringResource(R.string.edited).replaceFirstChar(Char::uppercase), formatDateTime(context, it)) }
             seenBy?.takeIf { it.isNotEmpty() }?.let { people ->
                 SectionTitle(stringResource(R.string.seen_by))
                 people.forEach { PersonRow(partner, it.memberId, formatDateTime(context, it.timeMs)) }

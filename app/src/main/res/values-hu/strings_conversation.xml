@@ -58,4 +58,6 @@
     <string name="deleted">Törölve</string>
     <string name="add_contact">Mentés a névjegyek közé</string>
     <string name="waiting_for_group_key">Várakozás a csoport kulcsára</string>
+    <string name="saved">Mentve</string>
+    <string name="not_saved">Nem sikerült menteni</string>
 </resources>

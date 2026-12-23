@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
@@ -55,6 +56,7 @@ enum class MessageAction(val icon: ImageVector, val label: Int) {
     COPY(Icons.Rounded.ContentCopy, R.string.copy),
     EDIT(Icons.Rounded.Edit, R.string.edit),
     FORWARD(Icons.AutoMirrored.Rounded.Forward, R.string.forward),
+    SAVE(Icons.Rounded.Download, R.string.save),
     SHARE(Icons.Rounded.Share, R.string.share),
     INFO(Icons.Rounded.Info, R.string.info),
     SELECT(Icons.Rounded.CheckCircleOutline, R.string.select),
@@ -70,6 +72,7 @@ private fun Message.actions(canWrite: Boolean, hasFile: Boolean): List<MessageAc
         MessageAction.EDIT -> canWrite && isSent && senderId == null &&
             (content is MessageContent.Text || content is MessageContent.Photo || content is MessageContent.Video)
         MessageAction.FORWARD -> !isDeleted && content !is MessageContent.Call && content !is MessageContent.Unsupported
+        MessageAction.SAVE -> !isDeleted && hasFile && CanSaveToPhone
         MessageAction.SHARE -> !isDeleted && hasFile
         MessageAction.INFO -> isSent
         MessageAction.SELECT, MessageAction.DELETE -> true

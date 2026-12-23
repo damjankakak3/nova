@@ -1,12 +1,6 @@
 package hu.xtn.nova.ui.conversation
 
-import android.content.ContentValues
-import android.content.Context
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -69,12 +63,10 @@ import hu.xtn.nova.protocol.chat.remoteFile
 import hu.xtn.nova.ui.LocalSession
 import hu.xtn.nova.ui.components.BackButton
 import hu.xtn.nova.ui.components.formatDateTime
-import kotlinx.coroutines.Dispatchers
+import hu.xtn.nova.ui.components.formatted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 
 private val ViewableTypes = listOf(MessageType.PHOTO, MessageType.VIDEO, MessageType.VIDEO_NOTE, MessageType.GIF)
 
@@ -116,8 +108,8 @@ private fun ViewerBars(shown: Message, onBack: () -> Unit) {
             BackButton(onBack)
             Text(formatDateTime(context, shown.sentAt), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             if (file != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !isSaved) {
-                    IconButton({ scope.launch { isSaved = context.saveToGallery(file, name) } }) {
+                if (CanSaveToPhone && !isSaved) {
+                    IconButton({ scope.launch { isSaved = context.saveToPhone(file, name) } }) {
                         Icon(Icons.Rounded.Download, stringResource(R.string.save))
                     }
                 }
@@ -127,7 +119,7 @@ private fun ViewerBars(shown: Message, onBack: () -> Unit) {
             }
         }
         Box(Modifier.weight(1f))
-        val caption = shown.text
+        val caption = formatted(shown.text).text
         if (caption.isNotEmpty()) {
             Text(caption, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.4f)).navigationBarsPadding().padding(16.dp))
         }
@@ -213,23 +205,4 @@ private fun ZoomableImage(model: Any) {
             },
         contentScale = ContentScale.Fit,
     )
-}
-
-@RequiresApi(Build.VERSION_CODES.Q)
-private suspend fun Context.saveToGallery(file: File, name: String): Boolean = withContext(Dispatchers.IO) {
-    val type = mimeType(name).takeIf { it != "*/*" } ?: mimeType(file.name)
-    val isVideo = type.startsWith("video/")
-    val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-    val directory = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
-    val values = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, name.ifEmpty { file.name })
-        put(MediaStore.MediaColumns.MIME_TYPE, type)
-        put(MediaStore.MediaColumns.RELATIVE_PATH, "$directory/Nova")
-    }
-    try {
-        val target = contentResolver.insert(collection, values) ?: return@withContext false
-        contentResolver.openOutputStream(target)?.use { output -> file.inputStream().use { it.copyTo(output) } } != null
-    } catch (_: IOException) {
-        false
-    }
 }
