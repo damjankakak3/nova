@@ -57,12 +57,14 @@ class ContactService(
     suspend fun learn(memberId: String, name: String = "") = learn(listOf(Profile(memberId, name)))
 
     /** Remembers what the server told about people in passing, and looks up the rest of those who are new. */
-    suspend fun learn(profiles: List<Profile>) {
+    suspend fun learn(everyone: List<Profile>) {
+        // The server names people it knows nothing about by their phone number. The real id comes with the group's next update.
+        val profiles = everyone.filterNot { isPhoneNumber(it.memberId) }
         val known = profiles.map { contacts.find(it.memberId) }
         val updated = profiles.zip(known) { profile, contact ->
             val before = contact ?: Contact(profile.memberId)
             before.copy(
-                name = profile.name.ifEmpty { before.name },
+                name = profile.name.takeUnless(::isPhoneNumber).orEmpty().ifEmpty { before.name },
                 photoId = profile.photoId.ifEmpty { before.photoId },
                 phone = profile.phone.ifEmpty { null }?.let { "+" + it.removePrefix("+") } ?: before.phone,
                 encryptedId = profile.encryptedId.ifEmpty { before.encryptedId },
@@ -129,7 +131,7 @@ class ContactService(
                 known.copy(
                     encryptedId = person.encryptedMemberId ?: known.encryptedId,
                     phone = phone,
-                    name = person.name.ifEmpty { known.name },
+                    name = person.name.takeUnless(::isPhoneNumber).orEmpty().ifEmpty { known.name },
                     savedName = savedNames[phone] ?: known.savedName,
                     photoId = person.photoId.orEmpty(),
                 )
@@ -158,3 +160,8 @@ class ContactService(
         const val ADDRESS_BOOK = "address book"
     }
 }
+
+/** Whether a name or an id is only a phone number, which the server sends for people without a name. */
+private fun isPhoneNumber(text: String) = PHONE_NUMBER.matches(text.trim())
+
+private val PHONE_NUMBER = Regex("\\+?[0-9]{7,16}")

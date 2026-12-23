@@ -33,7 +33,10 @@ class GroupInfoReply(
     val iconId: String,
     val isEncrypted: Boolean,
     val isCommunity: Boolean,
+    /** Everyone but this account. */
     val members: List<GroupMember>,
+    /** Whether this account is an administrator. */
+    val isAdmin: Boolean,
     /** What the group has to be changed on top of, see [renameGroup]. */
     val revision: Long,
     val timerSeconds: Int,
@@ -54,7 +57,7 @@ class GroupInfoReply(
             val sequence = u32OrDefault()
             val attributes = if (hasMore) GroupAttributes.read(this) else null
             val members = if (hasMore) list(10) { groupMember() } else emptyList()
-            u32OrDefault() // this account's role
+            val role = u32OrDefault()
             GroupInfoReply(
                 sequence, groupId, status,
                 name = attributes?.name?.ifEmpty { null } ?: name,
@@ -62,6 +65,7 @@ class GroupInfoReply(
                 isEncrypted = flags and ENCRYPTED != 0,
                 isCommunity = attributes?.isCommunity == true,
                 members = members.ifEmpty { plainMembers },
+                isAdmin = role == ROLE_ADMIN,
                 revision = attributes?.revision ?: 0,
                 timerSeconds = u32OrDefault().toInt(),
             )

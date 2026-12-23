@@ -266,7 +266,8 @@ class GroupService(
                 ),
             )
             members.removeAllMembers(chat.id)
-            members.putMembers(info.members.map { it.stored(chat.id) })
+            val self = MemberOnServer(account.memberId, info.isAdmin)
+            members.putMembers((info.members.filter { it.memberId != account.memberId } + self).map { it.stored(chat.id) })
         }
         contacts.learn(info.members.map { Profile(contacts.resolve(it.memberId), it.name, it.photoId) })
     }
