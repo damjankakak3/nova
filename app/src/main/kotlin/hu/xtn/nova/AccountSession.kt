@@ -5,6 +5,7 @@ import android.util.Log
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.call.CallService
 import hu.xtn.nova.chat.ChatService
+import hu.xtn.nova.connection.NetworkMonitor
 import hu.xtn.nova.contact.AddressBook
 import hu.xtn.nova.contact.ContactService
 import hu.xtn.nova.contact.PresenceService
@@ -33,26 +34,31 @@ import hu.xtn.nova.protocol.client.ConnectionState
 import hu.xtn.nova.protocol.client.ViberClient
 import hu.xtn.nova.protocol.media.MediaServer
 import hu.xtn.nova.protocol.media.MediaToken
+import hu.xtn.nova.protocol.transport.ServerAddress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 /** Everything that exists only while an account is signed in. */
-class AccountSession(context: Context, val account: Account, private val settings: SettingsStore) {
+class AccountSession(context: Context, val account: Account, private val settings: SettingsStore, private val network: NetworkMonitor) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val database = NovaDatabase.open(context)
     private val counters = Counters(database)
-    val client = ViberClient(account.credentials, account.profile, counters) { message, failure ->
+    val client = ViberClient(account.credentials, account.profile, counters, ::chooseServer) { message, failure ->
         Log.i("Nova", message, failure)
     }
 
-    private val messageStore = MessageStore(database)
+    private val messageStore = MessageStore(database, settings)
     val contacts = ContactService(account, client, database, AddressBook(context), messageStore, scope)
     private val keyExchange = KeyExchange(account, client, database, contacts, scope)
     private val groupKeys = GroupKeys(account, client, database, keyExchange, scope)
@@ -61,18 +67,18 @@ class AccountSession(context: Context, val account: Account, private val setting
     val presence = PresenceService(account, client, contacts, settings, scope)
     val inbox = Inbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore)
     val devices = DeviceService(account, client)
-    val calls = CallService(context, account, client, database, contacts, groups, messageStore, scope)
+    val calls = CallService(context, account, client, database, contacts, groups, messageStore, settings, scope)
     private val outbox = Outbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore, scope)
 
     val files = MediaFiles(context)
-    private val videos = VideoCompressor(context)
+    private val videos = VideoCompressor(context, settings)
     val media = MediaService(
         context, client, database,
         MediaServer(OkHttpClient(), MediaToken(client)::get, account.profile, account.credentials.udid),
         files, videos, settings, scope,
     )
     val notifications = Notifications(context, database, settings, scope)
-    val preparer = MediaPreparer(context, files, videos)
+    val preparer = MediaPreparer(context, files, videos, settings)
     val voiceRecorder = VoiceRecorder(context, files)
 
     /** Connects. Nothing is received before this. */
@@ -91,8 +97,20 @@ class AccountSession(context: Context, val account: Account, private val setting
         MessageTimers(account, client, database, contacts, messageStore, files, scope).start()
         ReadReceipts(account, client, database, settings, scope).start()
         scope.launch { client.state.collectLatest { if (it is ConnectionState.Online) catchUp() } }
-        client.start(scope)
+        connect()
     }
+
+    /** Connects while the user wants that, and again when the network or the chosen server changes. */
+    private fun connect() {
+        scope.launch {
+            settings.settings.map { it.isConnected }.distinctUntilChanged().collect { if (it) client.start(scope) else client.stop() }
+        }
+        scope.launch { settings.settings.map { it.server }.distinctUntilChanged().drop(1).collect { client.reconnect() } }
+        scope.launch { network.network.map { it?.id }.distinctUntilChanged().drop(1).filterNotNull().collect { client.reconnect() } }
+    }
+
+    private fun chooseServer(failures: Int): ServerAddress =
+        ServerAddress.parse(settings.settings.value.server) ?: ServerAddress.KNOWN[failures % ServerAddress.KNOWN.size]
 
     private suspend fun catchUp() {
         runCatchingNetwork { groups.recover() }

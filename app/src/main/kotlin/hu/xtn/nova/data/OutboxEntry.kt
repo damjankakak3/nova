@@ -69,6 +69,9 @@ interface OutboxDao {
     @Query("SELECT DISTINCT chatId FROM outbox WHERE isReady")
     fun observeWaitingChats(): Flow<List<Long>>
 
+    @Query("SELECT COUNT(*) FROM outbox")
+    fun observeCount(): Flow<Int>
+
     @Query("SELECT * FROM outbox WHERE chatId = :chatId AND isReady ORDER BY id LIMIT 1")
     suspend fun next(chatId: Long): OutboxEntry?
 

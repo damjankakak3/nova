@@ -4,9 +4,13 @@ import hu.xtn.nova.protocol.transport.DeviceCredentials
 import hu.xtn.nova.protocol.transport.DeviceProfile
 import hu.xtn.nova.protocol.transport.KeepAlive
 import hu.xtn.nova.protocol.transport.LoginRejected
+import hu.xtn.nova.protocol.transport.ServerAddress
 import hu.xtn.nova.protocol.transport.ViberConnection
 import hu.xtn.nova.protocol.wire.Frame
 import hu.xtn.nova.protocol.wire.MalformedMessage
+import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -20,18 +24,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicLong
 
 sealed interface ConnectionState {
-    data object Offline : ConnectionState
+    /** Stopped, or waiting until [retryAtMs]. */
+    data class Offline(val retryAtMs: Long? = null) : ConnectionState
     data object Connecting : ConnectionState
-    class Online(val clientId: Long) : ConnectionState
+    class Online(val clientId: Long, val server: ServerAddress, val sinceMs: Long) : ConnectionState
 
     /** The server no longer accepts this device. Nothing but signing in again helps. */
     class SignedOut(val reason: LoginRejected.Reason) : ConnectionState
 }
+
+/** Why a connection could not be made or ended. */
+class ConnectionFailure(val cause: Exception, val atMs: Long)
+
+/** The last time the server answered a keep-alive, and how long that took. */
+class ServerCheck(val atMs: Long, val roundTripMs: Long)
 
 /** What the client needs to remember between runs. */
 interface ClientStore {
@@ -51,6 +59,8 @@ class ViberClient(
     private val credentials: DeviceCredentials,
     private val profile: DeviceProfile,
     private val store: ClientStore,
+    /** Which server to use after this many failures in a row. */
+    private val chooseServer: (failures: Int) -> ServerAddress = { ServerAddress.KNOWN[it % ServerAddress.KNOWN.size] },
     private val log: (String, Throwable?) -> Unit,
 ) {
     private class Waiter(val match: (Frame) -> Boolean) {
@@ -61,13 +71,17 @@ class ViberClient(
     private val waiters = CopyOnWriteArrayList<Waiter>()
     private val wakeUps = Channel<Unit>(Channel.CONFLATED)
     private val sequence = AtomicLong(System.currentTimeMillis() / 1000)
-    private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Offline)
+    private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Offline())
+    private val _lastFailure = MutableStateFlow<ConnectionFailure?>(null)
+    private val _lastCheck = MutableStateFlow<ServerCheck?>(null)
 
     @Volatile
     private var connection: ViberConnection? = null
     private var job: Job? = null
 
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
+    val lastFailure: StateFlow<ConnectionFailure?> = _lastFailure.asStateFlow()
+    val lastCheck: StateFlow<ServerCheck?> = _lastCheck.asStateFlow()
 
     /** Registers the only handler of a message type. Register all of them before [start]. */
     fun on(type: Int, handle: suspend (body: ByteArray) -> Unit) {
@@ -75,12 +89,16 @@ class ViberClient(
     }
 
     fun start(scope: CoroutineScope) {
-        if (job?.isActive != true) job = scope.launch { stayConnected() }
+        val previous = job
+        if (previous?.isActive == true) return
+        job = scope.launch {
+            previous?.join() // two connections of one device would throw each other out
+            stayConnected()
+        }
     }
 
     fun stop() {
         job?.cancel()
-        job = null
     }
 
     /**
@@ -89,6 +107,12 @@ class ViberClient(
      */
     fun wakeUp() {
         wakeUps.trySend(Unit)
+    }
+
+    /** Replaces the connection, because it runs over a network that is gone or to a server that is no longer wanted. */
+    fun reconnect() {
+        connection?.close()
+        wakeUp()
     }
 
     /** Identifies a request or message; replies repeat it. */
@@ -126,31 +150,36 @@ class ViberClient(
             while (true) {
                 _state.value = ConnectionState.Connecting
                 try {
-                    runConnection { failures = 0 }
+                    runConnection(chooseServer(failures)) { failures = 0 }
                 } catch (rejected: LoginRejected) {
-                    log("login failed", rejected)
+                    fail("login failed", rejected)
                     if (rejected.reason == LoginRejected.Reason.NOT_REGISTERED) {
                         _state.value = ConnectionState.SignedOut(rejected.reason)
                         return
                     }
                 } catch (failure: IOException) {
-                    log("connection lost", failure)
+                    fail("connection lost", failure)
                 } catch (failure: MalformedMessage) {
-                    log("connection out of step", failure)
+                    fail("connection out of step", failure)
                 }
-                _state.value = ConnectionState.Offline
                 val pause = BACKOFF_MS[failures.coerceAtMost(BACKOFF_MS.lastIndex)]
+                _state.value = ConnectionState.Offline(retryAtMs = System.currentTimeMillis() + pause)
                 failures++
                 withTimeoutOrNull(pause) { wakeUps.receive() }
             }
         } finally {
-            if (_state.value !is ConnectionState.SignedOut) _state.value = ConnectionState.Offline
+            if (_state.value !is ConnectionState.SignedOut) _state.value = ConnectionState.Offline()
         }
     }
 
+    private fun fail(message: String, cause: Exception) {
+        log(message, cause)
+        _lastFailure.value = ConnectionFailure(cause, System.currentTimeMillis())
+    }
+
     /** Returns only by throwing, when the connection ends. */
-    private suspend fun runConnection(onOnline: () -> Unit) {
-        val opened = ViberConnection.open(credentials, profile, store.nextStartupCounter())
+    private suspend fun runConnection(server: ServerAddress, onOnline: () -> Unit) {
+        val opened = ViberConnection.open(credentials, profile, store.nextStartupCounter(), server)
         try {
             coroutineScope {
                 val inbox = Channel<Frame>(Channel.UNLIMITED)
@@ -160,7 +189,7 @@ class ViberClient(
                 }
                 connection = opened
                 keepAlive()
-                _state.value = ConnectionState.Online(opened.clientId)
+                _state.value = ConnectionState.Online(opened.clientId, server, sinceMs = System.currentTimeMillis())
                 onOnline()
                 while (true) {
                     withTimeoutOrNull(opened.keepAliveSeconds.coerceIn(30, 600) * 1000L) { wakeUps.receive() }
@@ -175,7 +204,9 @@ class ViberClient(
     }
 
     private suspend fun keepAlive() {
+        val startedAt = System.nanoTime()
         request(KeepAlive.request(System.currentTimeMillis(), store.communitiesCursor())) { it.type == KeepAlive.Reply.TYPE }
+        _lastCheck.value = ServerCheck(System.currentTimeMillis(), roundTripMs = (System.nanoTime() - startedAt) / 1_000_000)
     }
 
     private fun answerWaiter(frame: Frame): Boolean = waiters.any { !it.reply.isCompleted && it.accepts(frame) && it.reply.complete(frame) }

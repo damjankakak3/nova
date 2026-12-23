@@ -72,6 +72,7 @@ private fun CallSignal.toWire(): WireSignal = when (this) {
 }
 
 private fun WireSignal.toSignal(): CallSignal? = when (type) {
+    "capabilities" -> CallSignal.Capabilities
     "sdp" -> when (sdpType) {
         "offer" -> CallSignal.Offer(decodeSdp(sdp.orEmpty()))
         "answer" -> CallSignal.Answer(decodeSdp(sdp.orEmpty()))

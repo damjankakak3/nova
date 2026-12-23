@@ -55,6 +55,7 @@ class ChatInfoViewModel(private val session: AccountSession, private val chatId:
     fun setMuted(until: Long) = session.launch { service.setMuted(chatId, until) }
     fun setTimer(seconds: Int) = session.launch { service.setTimer(chatId, seconds) }
     fun setBlocked(memberId: String, isBlocked: Boolean) = session.launch { session.contacts.setBlocked(memberId, isBlocked) }
+    fun setNote(note: String) = session.launch { database.chats().setNote(chatId, note.trim()) }
     fun clearHistory() = session.launch { service.clearHistory(chatId) }
     fun delete() = session.launch { service.deleteChat(chatId) }
 

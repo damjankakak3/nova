@@ -1,16 +1,18 @@
 package hu.xtn.nova.call
 
 import hu.xtn.nova.account.Account
+import hu.xtn.nova.data.SettingsStore
 import hu.xtn.nova.protocol.call.*
 import hu.xtn.nova.protocol.client.ViberClient
 import hu.xtn.nova.protocol.wire.Frame
 import java.io.IOException
 
 /** What the calls ask from the server. */
-class CallLine(private val account: Account, private val client: ViberClient) {
+class CallLine(private val account: Account, private val client: ViberClient, private val settings: SettingsStore) {
     private val udid = account.credentials.udid
     private val identity get() = account.keys.identity
     val memberId: String get() = account.memberId
+    val hidesAddress: Boolean get() = settings.settings.value.hidesAddressInCalls
 
     suspend fun send(frame: (sequence: Long) -> Frame) = client.send(frame(client.nextSequence()))
 

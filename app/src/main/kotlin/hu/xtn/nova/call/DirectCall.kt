@@ -89,7 +89,7 @@ class DirectCall(
         isAnswered = true
         useServers(iceServers)
         val media = openMedia(isConference = false, withVideo)
-        media.setServers(iceServers, allowsPeerToPeer)
+        media.setServers(iceServers, isDirect)
         watchVideos(media)
         val answer = openOffer?.let { answerOffer(media, it) }
         line.send { answerCall(it, token, answer) }
@@ -104,9 +104,12 @@ class DirectCall(
         return answer
     }
 
+    /** Without a relay there would be no way at all, so the wish to hide the address comes second. */
+    private val isDirect get() = allowsPeerToPeer && !(line.hidesAddress && iceServers.any { it.isRelay })
+
     private suspend fun useServers(known: List<IceServer>) {
         iceServers = if (known.any { it.isRelay }) known else line.iceServers(token).ifEmpty { known }
-        media?.setServers(iceServers, allowsPeerToPeer)
+        media?.setServers(iceServers, isDirect)
     }
 
     fun onAnswerReply(reply: CallAnswerReply) {

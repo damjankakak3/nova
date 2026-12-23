@@ -52,4 +52,10 @@
         <item quantity="one">Törlöd ezt az üzenetet?</item>
         <item quantity="other">Törölsz %d üzenetet?</item>
     </plurals>
+    <string name="recent">Legutóbbi</string>
+    <string name="stickers">Matricák</string>
+    <string name="keyboard">Billentyűzet</string>
+    <string name="deleted">Törölve</string>
+    <string name="add_contact">Mentés a névjegyek közé</string>
+    <string name="waiting_for_group_key">Várakozás a csoport kulcsára</string>
 </resources>

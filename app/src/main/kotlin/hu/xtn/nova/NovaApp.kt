@@ -24,7 +24,7 @@ class NovaApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        val isWanted = combine(container.session, container.settings.settings) { session, settings -> session != null && settings.staysConnected }
+        val isWanted = combine(container.session, container.settings.settings) { session, settings -> session != null && settings.staysConnected && settings.isConnected }
         MainScope().launch { isWanted.distinctUntilChanged().collect { ConnectionService.update(this@NovaApp, it) } }
     }
 

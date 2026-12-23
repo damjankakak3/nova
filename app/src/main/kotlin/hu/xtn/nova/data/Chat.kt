@@ -1,5 +1,6 @@
 package hu.xtn.nova.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Entity
@@ -35,6 +36,8 @@ data class Chat(
     val mutedUntil: Long = 0,
     val isArchived: Boolean = false,
     val draft: String = "",
+    /** What the user wrote down about the person or group. It stays on this phone. */
+    @ColumnInfo(defaultValue = "") val note: String = "",
     /** New messages disappear this long after they are read; 0 keeps them. */
     val timerSeconds: Int = 0,
 ) {
@@ -64,6 +67,9 @@ interface ChatDao {
     @Query("SELECT * FROM chats WHERE id = :id")
     fun observe(id: Long): Flow<Chat?>
 
+    @Query("UPDATE chats SET note = :note WHERE id = :id")
+    suspend fun setNote(id: Long, note: String)
+
     @Query("SELECT * FROM chats WHERE memberId = :memberId")
     suspend fun findDirect(memberId: String): Chat?
 
@@ -91,7 +97,8 @@ interface ChatDao {
             last.id AS last_id, last.chatId AS last_chatId, last.token AS last_token, last.senderId AS last_senderId,
             last.sentAt AS last_sentAt, last.type AS last_type, last.text AS last_text, last.content AS last_content,
             last.quote AS last_quote, last.status AS last_status, last.isForwarded AS last_isForwarded,
-            last.editedAt AS last_editedAt, last.isDeleted AS last_isDeleted, last.timerSeconds AS last_timerSeconds,
+            last.editedAt AS last_editedAt, last.isDeleted AS last_isDeleted, last.isRetracted AS last_isRetracted,
+            last.deliveredAt AS last_deliveredAt, last.readAt AS last_readAt, last.timerSeconds AS last_timerSeconds,
             last.expiresAt AS last_expiresAt, last.localFile AS last_localFile, last.thumbnail AS last_thumbnail,
             COALESCE(NULLIF(sender.savedName, ''), sender.name) AS lastSenderName,
             (SELECT COUNT(*) FROM messages

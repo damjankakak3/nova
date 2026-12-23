@@ -2,6 +2,7 @@ package hu.xtn.nova.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -35,16 +36,26 @@ class MainActivity : ComponentActivity() {
             val session by container.session.collectAsStateWithLifecycle()
             val isDark = settings.isDark()
             LaunchedEffect(isDark) { drawBehindSystemBars(isDark) }
+            LaunchedEffect(settings.hidesContent) {
+                if (settings.hidesContent) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE)
+            }
             NovaTheme(settings) {
                 // A different account starts with a fresh navigation state.
                 key(session) {
                     when (val current = session) {
                         null -> SignInScreen()
-                        else -> CompositionLocalProvider(LocalSession provides current) { MainScreen(appIntent) { appIntent = it } }
+                        else -> LockGate(settings.lock) {
+                            CompositionLocalProvider(LocalSession provides current) { MainScreen(appIntent) { appIntent = it } }
+                        }
                     }
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        container.session.value?.client?.wakeUp()
     }
 
     private fun drawBehindSystemBars(isDark: Boolean) {

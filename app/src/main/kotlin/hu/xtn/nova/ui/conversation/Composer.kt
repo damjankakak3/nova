@@ -2,6 +2,7 @@ package hu.xtn.nova.ui.conversation
 
 import android.Manifest
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -13,10 +14,13 @@ import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,6 +33,8 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -45,16 +51,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.xtn.nova.R
 import hu.xtn.nova.data.MemberWithContact
 import hu.xtn.nova.media.ViberPhoto
@@ -67,6 +76,9 @@ import hu.xtn.nova.ui.components.formatDuration
 fun Composer(state: ConversationState, sendsWithEnter: Boolean, viewModel: ConversationViewModel, onAttach: () -> Unit) {
     var levels by remember { mutableStateOf<List<Int>?>(null) }
     var isRecording by remember { mutableStateOf(false) }
+    var showsStickers by rememberSaveable { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    BackHandler(showsStickers) { showsStickers = false }
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isRecording = it }
     LaunchedEffect(isRecording) {
         if (isRecording) viewModel.recordVoice().collect { levels = it }
@@ -84,23 +96,34 @@ fun Composer(state: ConversationState, sendsWithEnter: Boolean, viewModel: Conve
                     onSend = { viewModel.sendVoice(); isRecording = false },
                 )
             } else {
-                InputBar(viewModel, state.mode, sendsWithEnter, onAttach) { microphone.launch(Manifest.permission.RECORD_AUDIO) }
+                InputBar(
+                    viewModel, state.mode, sendsWithEnter, onAttach, showsStickers,
+                    onStickers = { isOn -> showsStickers = isOn; if (isOn) keyboard?.hide() else keyboard?.show() },
+                    onRecord = { microphone.launch(Manifest.permission.RECORD_AUDIO) },
+                )
+                if (showsStickers) {
+                    val recent by viewModel.recentStickers.collectAsStateWithLifecycle(null)
+                    recent?.let { StickerPanel(it, viewModel::sendContent) }
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun InputBar(
     viewModel: ConversationViewModel,
     mode: ComposerMode,
     sendsWithEnter: Boolean,
     onAttach: () -> Unit,
+    showsStickers: Boolean,
+    onStickers: (isOn: Boolean) -> Unit,
     onRecord: () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(mode) { if (mode != ComposerMode.New) focus.requestFocus() }
+    if (WindowInsets.isImeVisible) LaunchedEffect(Unit) { if (showsStickers) onStickers(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -114,34 +137,43 @@ private fun InputBar(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.weight(1f),
         ) {
-            BasicTextField(
-                viewModel.text,
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRequester(focus)
-                    // Pictures and animations from the keyboard or the clipboard.
-                    .contentReceiver { content ->
-                        if (!content.hasMediaType(MediaType.Image)) return@contentReceiver content
-                        val pictures = mutableListOf<Uri>()
-                        val rest = content.consume { item -> item.uri?.also(pictures::add) != null }
-                        viewModel.sendPicked(pictures)
-                        rest
-                    },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.tertiary),
-                lineLimits = if (sendsWithEnter) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = if (sendsWithEnter) ImeAction.Send else ImeAction.Default,
-                ),
-                onKeyboardAction = { viewModel.sendText() },
-                decorator = { field ->
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                        if (viewModel.text.text.isEmpty()) {
-                            Text(stringResource(R.string.message), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.Bottom) {
+                BasicTextField(
+                    viewModel.text,
+                    Modifier.weight(1f).heightIn(min = 48.dp).focusRequester(focus)
+                        // Pictures and animations from the keyboard or the clipboard.
+                        .contentReceiver { content ->
+                            if (!content.hasMediaType(MediaType.Image)) return@contentReceiver content
+                            val pictures = mutableListOf<Uri>()
+                            val rest = content.consume { item -> item.uri?.also(pictures::add) != null }
+                            viewModel.sendPicked(pictures)
+                            rest
+                        },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.tertiary),
+                    lineLimits = if (sendsWithEnter) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = if (sendsWithEnter) ImeAction.Send else ImeAction.Default,
+                    ),
+                    onKeyboardAction = { viewModel.sendText() },
+                    decorator = { field ->
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
+                            if (viewModel.text.text.isEmpty()) {
+                                Text(stringResource(R.string.message), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            field()
                         }
-                        field()
-                    }
-                },
-            )
+                    },
+                )
+                if (mode !is ComposerMode.Edit) IconButton({ onStickers(!showsStickers) }, Modifier.size(48.dp)) {
+                    Icon(
+                        if (showsStickers) Icons.Outlined.Keyboard else Icons.Outlined.EmojiEmotions,
+                        stringResource(if (showsStickers) R.string.keyboard else R.string.stickers),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         when {
             mode is ComposerMode.Edit -> FilledIconButton(viewModel::sendText, Modifier.size(48.dp)) {

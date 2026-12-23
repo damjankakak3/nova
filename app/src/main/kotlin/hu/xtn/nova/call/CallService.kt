@@ -7,6 +7,7 @@ import hu.xtn.nova.contact.ContactService
 import hu.xtn.nova.data.Chat
 import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.NovaDatabase
+import hu.xtn.nova.data.SettingsStore
 import hu.xtn.nova.engine.MessageStore
 import hu.xtn.nova.engine.Origin
 import hu.xtn.nova.group.GroupService
@@ -36,6 +37,7 @@ import hu.xtn.nova.protocol.call.preCallAck
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.client.ConnectionState
 import hu.xtn.nova.protocol.client.ViberClient
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -47,7 +49,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 /** A call of a group that others are in. */
 data class RunningCall(val token: Long, val isVideo: Boolean, val memberIds: List<String>)
@@ -61,9 +62,10 @@ class CallService(
     private val contacts: ContactService,
     private val groups: GroupService,
     private val store: MessageStore,
+    settings: SettingsStore,
     private val scope: CoroutineScope,
 ) {
-    private val line = CallLine(account, client)
+    private val line = CallLine(account, client, settings)
     private val audio = CallAudio(context)
     private val _current = MutableStateFlow<Call?>(null)
     private val _running = MutableStateFlow(emptyMap<Long, RunningCall>())

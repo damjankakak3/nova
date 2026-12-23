@@ -104,6 +104,10 @@ class ConversationViewModel(
     val player = VoicePlayer(context, viewModelScope)
     val transfers: StateFlow<Map<Long, Transfer>> = session.media.transfers
 
+    /** What this account has sent lately. */
+    val recentStickers: Flow<List<MessageContent.Sticker>> =
+        messages.observeSentStickers().map { sent -> sent.filterIsInstance<MessageContent.Sticker>().distinct().take(24) }
+
     /** Messages to scroll to. They are loaded by the time they are emitted here. */
     val jumps: Flow<Long> = _jumps.receiveAsFlow()
 
@@ -113,6 +117,12 @@ class ConversationViewModel(
     private val partner: Flow<Partner> = session.database.chats().observe(chatId).filterNotNull().flatMapLatest { chat ->
         if (chat.memberId != null) session.database.contacts().observe(chat.memberId).map { Partner(chat, it) }
         else session.database.contacts().observeMembers(chatId).map { list -> Partner(chat, null, list.associateBy { it.memberId }) }
+    }
+
+    /** Whether the messages to this group wait for a member who can hand over its key. */
+    val lacksGroupKey: Flow<Boolean> = partner.map { it.chat }.distinctUntilChanged().flatMapLatest { chat ->
+        val groupId = chat.groupId
+        if (groupId == null || chat.isCommunity) flowOf(false) else session.database.keys().observeGroupKey(groupId).map { it == null }
     }
 
     private val reactions = messages.observeReactions(chatId).map { list -> list.groupBy { it.messageToken } }
@@ -275,6 +285,7 @@ class ConversationViewModel(
         if (forEveryone) deleted.forEach { service.deleteForEveryone(it) } else service.deleteForMe(deleted.map { it.id })
     }
 
+    fun block() = act { state.value.partner?.contact?.let { session.contacts.setBlocked(it.memberId, true) } }
     fun unblock() = act { state.value.partner?.contact?.let { session.contacts.setBlocked(it.memberId, false) } }
 
     fun file(message: Message) = session.files.find(message.localFile)

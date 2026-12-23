@@ -19,11 +19,13 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.VerifiedUser
@@ -80,6 +82,7 @@ import hu.xtn.nova.ui.components.ConfirmDialog
 import hu.xtn.nova.ui.components.SectionTitle
 import hu.xtn.nova.ui.components.SettingRow
 import hu.xtn.nova.ui.components.formatTimer
+import hu.xtn.nova.ui.conversation.saveContact
 import hu.xtn.nova.ui.conversation.share
 import hu.xtn.nova.ui.conversation.start
 import hu.xtn.nova.ui.navigation.AddMembersRoute
@@ -99,7 +102,7 @@ fun NavGraphBuilder.infoScreens(navController: NavController) {
     composable<SafetyNumberRoute> { SafetyNumberScreen(it.toRoute<SafetyNumberRoute>().memberId, navController::popBackStack) }
 }
 
-private enum class Dialog { RENAME, CLEAR, DELETE, LEAVE }
+private enum class Dialog { NOTE, RENAME, CLEAR, DELETE, LEAVE }
 
 private val Timers = listOf(0, 10, 60, 3_600, 86_400, 7 * 86_400)
 private const val HOUR_MS = 3_600_000L
@@ -140,6 +143,10 @@ private fun ChatInfoScreen(chatId: Long, navController: NavController) {
                     Icons.AutoMirrored.Outlined.Message,
                 )
                 SettingRow(stringResource(R.string.search), Modifier.clickable { navController.navigate(SearchRoute(chatId)) }, Icons.Outlined.Search)
+                info.contact?.takeIf { it.savedName.isEmpty() && it.phone.isNotEmpty() }?.let { contact ->
+                    SettingRow(stringResource(R.string.add_contact), Modifier.clickable { context.saveContact(contact) }, Icons.Outlined.PersonAdd)
+                }
+                SettingRow(stringResource(R.string.note), Modifier.clickable { dialog = Dialog.NOTE }, Icons.Outlined.EditNote, chat.note)
                 MuteRow(chat.mutedUntil, viewModel::setMuted)
                 if (chat.isMember && !chat.isCommunity && (!chat.isGroup || info.isAdmin)) {
                     ChoiceRow(
@@ -204,7 +211,8 @@ private fun ChatInfoScreen(chatId: Long, navController: NavController) {
         val close = { dialog = null }
         when (dialog) {
             null -> Unit
-            Dialog.RENAME -> RenameDialog(chat.title, viewModel::rename, close)
+            Dialog.NOTE -> TextDialog(stringResource(R.string.note), chat.note, isRequired = false, viewModel::setNote, close)
+            Dialog.RENAME -> TextDialog(stringResource(R.string.group_name), chat.title, isRequired = true, viewModel::rename, close)
             Dialog.CLEAR -> ConfirmDialog(stringResource(R.string.clear_history_question), stringResource(R.string.delete), viewModel::clearHistory, close)
             Dialog.LEAVE -> ConfirmDialog(stringResource(R.string.leave_group_question), stringResource(R.string.leave), viewModel::leave, close)
             Dialog.DELETE -> ConfirmDialog(
@@ -312,13 +320,13 @@ private fun MemberRow(member: MemberWithContact, info: ChatInfo, viewModel: Chat
 }
 
 @Composable
-private fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf(current) }
+private fun TextDialog(label: String, current: String, isRequired: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        text = { OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.group_name)) }, singleLine = true) },
+        text = { OutlinedTextField(text, { text = it }, label = { Text(label) }, singleLine = isRequired) },
         confirmButton = {
-            TextButton({ onDismiss(); onRename(name) }, enabled = name.isNotBlank() && name != current) { Text(stringResource(R.string.save)) }
+            TextButton({ onDismiss(); onSave(text) }, enabled = text != current && (text.isNotBlank() || !isRequired)) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

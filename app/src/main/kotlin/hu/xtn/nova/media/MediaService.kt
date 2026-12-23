@@ -132,16 +132,14 @@ class MediaService(
     /** Fetches a file that the user's settings allow to be fetched without asking. */
     fun autoDownload(message: Message) {
         val file = message.content.remoteFile ?: return
-        val isWanted = when (message.content) {
-            is MessageContent.Photo, is MessageContent.Voice, is MessageContent.Gif, is MessageContent.VideoNote -> true
-            else -> false
-        }
-        val isAllowed = when (settings.settings.value.autoDownload) {
+        val isLarge = message.content is MessageContent.Video || message.content is MessageContent.Document
+        val chosen = settings.settings.value.run { if (isLarge) autoDownloadLarge else autoDownload }
+        val isAllowed = when (chosen) {
             AutoDownload.ALWAYS -> true
             AutoDownload.WIFI -> !connectivity.isActiveNetworkMetered
             AutoDownload.NEVER -> false
         }
-        if (isWanted && isAllowed && file.size <= AUTO_DOWNLOAD_LIMIT && transfers.value[message.id] == null) download(message)
+        if (isAllowed && (isLarge || file.size <= AUTO_DOWNLOAD_LIMIT) && transfers.value[message.id] == null) download(message)
     }
 
     fun download(message: Message) {

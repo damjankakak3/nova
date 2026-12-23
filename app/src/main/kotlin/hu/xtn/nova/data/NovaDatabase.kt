@@ -14,17 +14,19 @@ import androidx.room.Transaction
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.Quote
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @Database(
-    version = 1,
+    version = 2,
     entities = [
         Chat::class, Message::class, Reaction::class, Contact::class, GroupMember::class, OutboxEntry::class,
         StoredPreKey::class, PeerIdentity::class, StoredSession::class, StoredGroupKey::class, Counter::class,
-        ReceivedToken::class,
+        ReceivedToken::class, PollOptionText::class,
     ],
 )
 @TypeConverters(JsonConverters::class)
@@ -40,12 +42,27 @@ abstract class NovaDatabase : RoomDatabase() {
     companion object {
         private const val FILE = "nova.db"
 
-        fun open(context: Context): NovaDatabase = Room.databaseBuilder(context, NovaDatabase::class.java, FILE).build()
+        fun open(context: Context): NovaDatabase = Room.databaseBuilder(context, NovaDatabase::class.java, FILE)
+            .addMigrations(From1To2)
+            .build()
+
+        fun size(context: Context): Long =
+            listOf(FILE, "$FILE-wal").sumOf { context.getDatabasePath(it).length() }
 
         /** Removes everything that belonged to the account. The database must be closed. */
         fun delete(context: Context) {
             context.deleteDatabase(FILE)
         }
+    }
+}
+
+private object From1To2 : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE messages ADD COLUMN deliveredAt INTEGER")
+        db.execSQL("ALTER TABLE messages ADD COLUMN readAt INTEGER")
+        db.execSQL("ALTER TABLE messages ADD COLUMN isRetracted INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE chats ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `poll_options` (`token` INTEGER NOT NULL, `text` TEXT NOT NULL, PRIMARY KEY(`token`))")
     }
 }
 

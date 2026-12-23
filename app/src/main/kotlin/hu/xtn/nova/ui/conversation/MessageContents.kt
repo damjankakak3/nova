@@ -108,7 +108,7 @@ fun MessageContentView(
         is MessageContent.SharedContact -> IconContent(null, content.name.ifEmpty { content.phone }, content.phone, footer)
         is MessageContent.Poll -> PollContent(message, content, reactions, actions, footer)
         is MessageContent.Call -> CallContent(message, content, footer)
-        is MessageContent.Unsupported -> Column(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+        is MessageContent.Unsupported -> Column(Modifier.padding(horizontal = 12.dp, vertical = LocalBubbleSpacing.current.inside.dp)) {
             if (content.text.isNotBlank()) Text(content.text)
             Text(stringResource(R.string.unsupported_message), color = MaterialTheme.colorScheme.onSurfaceVariant, fontStyle = FontStyle.Italic)
             Box(Modifier.align(Alignment.End)) { footer() }
@@ -119,7 +119,7 @@ fun MessageContentView(
 
 @Composable
 private fun DeletedText(footer: @Composable () -> Unit) = Row(
-    Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+    Modifier.padding(horizontal = 12.dp, vertical = LocalBubbleSpacing.current.inside.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
     verticalAlignment = Alignment.Bottom,
 ) {
@@ -138,7 +138,7 @@ private fun Standalone(footer: @Composable () -> Unit, content: @Composable () -
 private fun TextContent(content: MessageContent.Text, footer: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         content.link?.takeIf { it.title.isNotEmpty() || it.imageUrl.isNotEmpty() }?.let { LinkCard(it) }
-        MessageText(content.text, content.mentions, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), footer)
+        MessageText(content.text, content.mentions, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = LocalBubbleSpacing.current.inside.dp), footer)
     }
 }
 
@@ -192,7 +192,7 @@ private fun Picture(
             }
         }
         if (caption.isNotEmpty()) {
-            MessageText(caption, emptyList(), Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), footer)
+            MessageText(caption, emptyList(), Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = LocalBubbleSpacing.current.inside.dp), footer)
         }
     }
 }

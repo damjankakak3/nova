@@ -24,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +49,7 @@ import hu.xtn.nova.ui.chats.photo
 import hu.xtn.nova.ui.chats.title
 import hu.xtn.nova.ui.components.Avatar
 import hu.xtn.nova.ui.components.EmptyState
+import hu.xtn.nova.ui.components.FilterChips
 import hu.xtn.nova.ui.components.formatDuration
 import hu.xtn.nova.ui.components.formatListTime
 import hu.xtn.nova.ui.navigation.CallsRoute
@@ -78,13 +82,18 @@ class CallsViewModel(session: AccountSession) : ViewModel() {
 @Composable
 private fun CallsScreen(onOpen: (chatId: Long) -> Unit) {
     val viewModel = sessionViewModel { CallsViewModel(it) }
-    val calls by viewModel.calls.collectAsStateWithLifecycle()
+    val all by viewModel.calls.collectAsStateWithLifecycle()
+    var showsMissed by rememberSaveable { mutableStateOf(false) }
+    val calls = if (showsMissed) all?.filter { it.isMissed } else all
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_calls)) }) }) { padding ->
-        when {
-            calls == null -> Unit
-            calls!!.isEmpty() -> EmptyState(Icons.Outlined.Call, stringResource(R.string.no_calls), Modifier.padding(padding))
-            else -> LazyColumn(contentPadding = padding) {
-                items(calls!!, key = { it.message.id }) { call -> CallRow(call) { onOpen(call.summary.chat.id) } }
+        Column(Modifier.padding(padding)) {
+            FilterChips(listOf(false, true), showsMissed, { stringResource(if (it) R.string.missed else R.string.all) }) { showsMissed = it }
+            when {
+                calls == null -> Unit
+                calls.isEmpty() -> EmptyState(Icons.Outlined.Call, stringResource(R.string.no_calls))
+                else -> LazyColumn {
+                    items(calls, key = { it.message.id }) { call -> CallRow(call) { onOpen(call.summary.chat.id) } }
+                }
             }
         }
     }

@@ -9,9 +9,12 @@ internal object MediaType {
     const val STICKER = 4
     const val LOCATION = 5
     const val ANIMATED_STICKER = 6
+    /** A card made of cells, such as a link with a preview. */
+    const val CARD = 7
     const val LINK = 8
     const val CONTACT = 9
     const val FILE = 10
+    const val BOT_CARD = 12
     const val OLD_VIDEO_NOTE = 14
 }
 

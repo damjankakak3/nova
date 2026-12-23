@@ -1,6 +1,7 @@
 package hu.xtn.nova.data
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.PrimaryKey
@@ -41,6 +42,9 @@ class StoredSession(val memberId: String, val sessionId: Long, val state: ByteAr
 
 @Entity(tableName = "group_keys")
 class StoredGroupKey(@PrimaryKey val groupId: Long, val state: ByteArray)
+
+/** Someone with whom messages are encrypted, and with how many of their devices. */
+class SecuredContact(@Embedded val contact: Contact, val isVerified: Boolean, val devices: Int)
 
 @Dao
 interface KeyDao {
@@ -88,6 +92,22 @@ interface KeyDao {
 
     @Upsert
     suspend fun putGroupKey(key: StoredGroupKey)
+
+    @Query("SELECT COUNT(*) FROM pre_keys")
+    fun observePreKeyCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM group_keys")
+    fun observeGroupKeyCount(): Flow<Int>
+
+    @Query(
+        """
+        SELECT contacts.*, peer_identities.isVerified AS isVerified,
+            (SELECT COUNT(*) FROM peer_sessions WHERE peer_sessions.memberId = contacts.memberId) AS devices
+        FROM peer_identities JOIN contacts ON contacts.memberId = peer_identities.memberId
+        ORDER BY COALESCE(NULLIF(savedName, ''), name) COLLATE NOCASE
+        """,
+    )
+    fun observeSecured(): Flow<List<SecuredContact>>
 }
 
 @OptIn(ExperimentalStdlibApi::class)

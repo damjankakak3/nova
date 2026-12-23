@@ -12,6 +12,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 /** Leaves out what is null and writes every other default, as the official clients do. */
@@ -233,12 +234,37 @@ internal data class BotCard(@SerialName("Buttons") val items: List<CardItem> = e
 @Serializable
 internal data class CardItem(
     @SerialName("Text") val text: String? = null,
+    @SerialName("Columns") val columns: Int = 0,
+    @SerialName("Rows") val rows: Int = 0,
     @SerialName("ImageUrl") val imageUrl: String? = null,
+    @SerialName("ThumbnailUrl") val thumbnailUrl: String? = null,
     @SerialName("Image") val image: String? = null,
     @SerialName("BgMedia") val background: String? = null,
     @SerialName("ActionBody") val link: String? = null,
     @SerialName("Action") val action: CardAction? = null,
-)
+) {
+    val url: String? get() = webUrl(action?.parameters?.url) ?: webUrl(link)
+    val picture: String? get() = webUrl(imageUrl) ?: webUrl(thumbnailUrl) ?: webUrl(image) ?: webUrl(background)
+
+    /** The text is HTML. */
+    val lines: List<String> get() = text.orEmpty()
+        .replace(LINE_BREAK, "\n").replace(TAG, "")
+        .replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+        .lines().map(String::trim).filter(String::isNotEmpty)
+}
+
+private val LINE_BREAK = Regex("(?i)<br\\s*/?>|</p>|</div>")
+private val TAG = Regex("<[^>]*>")
+
+internal fun webUrl(text: String?): String? =
+    text?.trim()?.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) }
+
+/** The cells of a card, which the text of a message holds as a JSON array. Null if it is an ordinary text. */
+internal fun cardItems(text: String): List<CardItem>? {
+    if (!text.trimStart().startsWith('[')) return null
+    val cells = runCatching { messageJson.parseToJsonElement(text).jsonArray }.getOrNull() ?: return null
+    return cells.mapNotNull { runCatching { messageJson.decodeFromJsonElement<CardItem>(it) }.getOrNull() }.ifEmpty { null }
+}
 
 @Serializable
 internal data class CardAction(val parameters: CardActionParameters = CardActionParameters())

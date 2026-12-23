@@ -82,6 +82,10 @@
             android:foregroundServiceType="phoneCall|microphone|camera" />
 
         <receiver
+            android:name=".connection.KeepAliveAlarm"
+            android:exported="false" />
+
+        <receiver
             android:name=".call.CallEndReceiver"
             android:exported="false" />
 

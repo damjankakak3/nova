@@ -70,4 +70,8 @@
     <plurals name="hours"><item quantity="one">%d óra</item><item quantity="other">%d óra</item></plurals>
     <plurals name="minutes"><item quantity="one">%d perc</item><item quantity="other">%d perc</item></plurals>
     <plurals name="seconds"><item quantity="one">%d másodperc</item><item quantity="other">%d másodperc</item></plurals>
+    <string name="all">Mind</string>
+    <string name="unread">Olvasatlan</string>
+    <string name="direct">Személyek</string>
+    <string name="groups">Csoportok</string>
 </resources>

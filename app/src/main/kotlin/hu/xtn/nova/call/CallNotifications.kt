@@ -34,12 +34,16 @@ object CallNotifications {
         val chat = database.chats().find(call.chatId)
         val name = chat?.title?.ifEmpty { null } ?: chat?.memberId?.let { database.contacts().find(it)?.displayName }?.ifEmpty { null }
             ?: context.getString(if (call.isGroup) R.string.group else R.string.unknown_person)
-        call.state.map { it.phase to it.connectedAt }.distinctUntilChanged().takeWhile { (phase) -> phase != CallPhase.ENDED }.collect { (phase, connectedAt) ->
-            val notification = build(context, call, name, isRinging = phase == CallPhase.RINGING, connectedAt)
-            if (phase == CallPhase.RINGING) manager.notify(ID, notification) else CallForegroundService.show(context, notification)
+        val moments = call.state.map { it.phase to it.connectedAt }.distinctUntilChanged()
+        try {
+            moments.takeWhile { (phase) -> phase != CallPhase.ENDED }.collect { (phase, connectedAt) ->
+                val notification = build(context, call, name, isRinging = phase == CallPhase.RINGING, connectedAt)
+                if (phase == CallPhase.RINGING) manager.notify(ID, notification) else CallForegroundService.show(context, notification)
+            }
+        } finally {
+            CallForegroundService.hide()
+            manager.cancel(ID)
         }
-        context.stopService(Intent(context, CallForegroundService::class.java))
-        manager.cancel(ID)
     }
 
     private fun build(context: Context, call: Call, name: String, isRinging: Boolean, connectedAt: Long?): Notification {
@@ -79,9 +83,14 @@ class CallForegroundService : Service() {
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val notification = shown
-        if (notification != null) ServiceCompat.startForeground(this, CallNotifications.ID, notification, types())
+        ServiceCompat.startForeground(this, CallNotifications.ID, checkNotNull(notification), types())
+        running = this
+        if (isOver) stopSelf()
         return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        running = null
     }
 
     private fun types(): Int {
@@ -92,16 +101,25 @@ class CallForegroundService : Service() {
             typeIf(android.Manifest.permission.CAMERA, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
     }
 
+    /** Android kills the app if a service is stopped before it was in the foreground, so it stops itself after that. */
     companion object {
-        private var shown: Notification? = null
+        @Volatile private var notification: Notification? = null
+        @Volatile private var isOver = false
+        @Volatile private var running: CallForegroundService? = null
 
         fun show(context: Context, notification: Notification) {
-            shown = notification
+            this.notification = notification
+            isOver = false
             try {
                 ContextCompat.startForegroundService(context, Intent(context, CallForegroundService::class.java))
             } catch (failure: IllegalStateException) {
                 Log.w("Nova", "the call cannot go on in the background", failure)
             }
+        }
+
+        fun hide() {
+            isOver = true
+            running?.stopSelf()
         }
     }
 }

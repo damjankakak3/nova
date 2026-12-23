@@ -26,6 +26,7 @@ import hu.xtn.nova.media.ViberPhoto
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.SeenBy
 import hu.xtn.nova.ui.components.Avatar
+import hu.xtn.nova.ui.components.InfoRow
 import hu.xtn.nova.ui.components.SectionTitle
 import hu.xtn.nova.ui.components.formatDateTime
 import java.io.IOException
@@ -51,6 +52,8 @@ fun MessageInfoSheet(
     ModalBottomSheet(onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             InfoRow(stringResource(R.string.status_sent), formatDateTime(context, message.sentAt))
+            message.deliveredAt?.let { InfoRow(stringResource(R.string.status_delivered), formatDateTime(context, it)) }
+            message.readAt?.let { InfoRow(stringResource(R.string.status_read), formatDateTime(context, it)) }
             message.editedAt?.let { InfoRow(stringResource(R.string.edited), formatDateTime(context, it)) }
             seenBy?.takeIf { it.isNotEmpty() }?.let { people ->
                 SectionTitle(stringResource(R.string.seen_by))
@@ -68,12 +71,6 @@ fun MessageInfoSheet(
             }
         }
     }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) = Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-    Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(value)
 }
 
 /** [memberId] is empty for this account. */

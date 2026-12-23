@@ -1,5 +1,7 @@
 package hu.xtn.nova.notification
 
+import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
@@ -12,24 +14,57 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import hu.xtn.nova.R
+import hu.xtn.nova.connection.KeepAliveAlarm
+import hu.xtn.nova.connection.describe
 import hu.xtn.nova.container
 import hu.xtn.nova.ui.MainActivity
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.launch
 
-/** Does nothing itself. While it runs, Android does not stop the process and its connection to the server. */
+/** While it runs, Android does not stop the process and its connection to the server. Its notification shows how that is going. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ConnectionService : Service() {
     override fun onBind(intent: Intent?) = null
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    private val scope = MainScope()
+
+    override fun onCreate() {
         Notifications.createChannels(this)
+        val state = container.session.flatMapLatest { it?.client?.state ?: emptyFlow() }
+        scope.launch {
+            combine(state, container.network.network) { connection, network -> connection.describe(this@ConnectionService, network) }
+                .distinctUntilChanged().collect { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(it)) }
+        }
+        KeepAliveAlarm.schedule(this)
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        KeepAliveAlarm.cancel(this)
+    }
+
+    private fun notification(status: String): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val notification = NotificationCompat.Builder(this, Notifications.CONNECTION)
+        return NotificationCompat.Builder(this, Notifications.CONNECTION)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.background_connection))
+            .setContentTitle(status)
             .setContentIntent(open)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
             .build()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING else 0
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+        val status = container.session.value?.client?.state?.value?.describe(this, container.network.network.value).orEmpty()
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(status), type)
         if (container.session.value == null) stopSelf() // restarted by Android after signing out
         return START_STICKY
     }

@@ -62,7 +62,7 @@ private class ContentReader(private val wire: WireContent, private val info: Mes
             MediaType.STICKER, MediaType.ANIMATED_STICKER -> sticker()
             MediaType.LOCATION ->
                 MessageContent.Location(wire.latitude / DEGREE, wire.longitude / DEGREE, info.address ?: info.title ?: "")
-            MediaType.LINK -> link()
+            MediaType.LINK, MediaType.CARD, MediaType.BOT_CARD -> link()
             MediaType.CONTACT -> contact()
             else -> MessageContent.Unsupported(wire.mediaType, wire.text)
         }
@@ -131,12 +131,26 @@ private class ContentReader(private val wire: WireContent, private val info: Mes
         MessageContent.Sticker(sticker.number, customPackId = sticker.packId, url = info.url ?: info.thumbnailUrl ?: "")
 
     private fun link(): MessageContent {
-        val url = info.url ?: return MessageContent.Text(wire.text, mentions)
-        if (wire.clientMediaType == ClientMediaType.GIF || info.contentType == "image/gif") {
-            return MessageContent.Gif(url, width = info.thumbnailWidth ?: 0, height = info.thumbnailHeight ?: 0)
-        }
+        cardItems(wire.text)?.let { return card(it) }
+        val url = webUrl(info.url) ?: return MessageContent.Text(wire.text, mentions)
+        if (isGif(url)) return MessageContent.Gif(url, width = info.thumbnailWidth ?: 0, height = info.thumbnailHeight ?: 0)
         val text = info.text?.ifBlank { null } ?: wire.text.ifBlank { url }
-        return MessageContent.Text(text, mentions, LinkPreview(url, info.title.orEmpty(), imageUrl = info.thumbnailUrl.orEmpty()))
+        val picture = info.thumbnailUrl?.ifEmpty { null } ?: url.takeIf { info.contentType?.startsWith("image/") == true }
+        return MessageContent.Text(text, mentions, LinkPreview(url, info.title.orEmpty(), imageUrl = picture.orEmpty()))
+    }
+
+    private fun isGif(url: String) = wire.clientMediaType == ClientMediaType.GIF || info.contentType == "image/gif" ||
+        info.thumbnailType == "image/gif" || info.source.equals("expressionPanelGif", ignoreCase = true) ||
+        info.type.equals("gif", ignoreCase = true) || url.substringBefore('?').endsWith(".gif", ignoreCase = true)
+
+    /** The official apps send a link with its preview as a card of a picture, a title and a line of text. */
+    private fun card(items: List<CardItem>): MessageContent {
+        val url = items.firstNotNullOfOrNull { it.url }
+        val lines = items.flatMap { it.lines }.distinct()
+        if (url == null) return MessageContent.Text(lines.joinToString("\n"))
+        val picture = items.filter { it.picture != null }.maxByOrNull { it.columns * it.rows }?.picture
+        val labels = lines - url
+        return MessageContent.Text(url, link = LinkPreview(url, labels.firstOrNull().orEmpty(), labels.getOrNull(1).orEmpty(), picture.orEmpty()))
     }
 
     private fun contact(): MessageContent {
@@ -146,28 +160,28 @@ private class ContentReader(private val wire: WireContent, private val info: Mes
         else MessageContent.SharedContact(name, phone)
     }
 
+    /** Some clients only refer to the options, whose texts were sent in messages of their own. */
     private fun poll(poll: PollInfo): MessageContent {
-        val options = poll.options.orEmpty().mapIndexed { index, option ->
-            val token = option.token.takeIf { it != 0L } ?: poll.tokens?.getOrNull(index) ?: 0
-            PollOption(option.quizText ?: option.name, token)
+        val given = poll.options.orEmpty()
+        val tokens = poll.tokens.orEmpty()
+        val options = List(maxOf(given.size, tokens.size)) { index ->
+            val option = given.getOrNull(index)
+            PollOption(option?.quizText ?: option?.name.orEmpty(), option?.token?.takeIf { it != 0L } ?: tokens.getOrElse(index) { 0 })
         }
         return MessageContent.Poll(poll.quizText ?: wire.text, options, poll.allowsMultiple == true)
     }
 
     /** Bots build cards out of cells. What remains of one here is its text and its first link. */
     private fun botMessage(bot: BotMessage): MessageContent {
-        val cells = bot.card?.items.orEmpty()
-        val text = (listOfNotNull(bot.text) + cells.mapNotNull { it.text?.replace(TAG, "") })
-            .filter { it.isNotBlank() }.joinToString("\n").ifEmpty { wire.text }
-        val image = cells.firstNotNullOfOrNull { it.imageUrl ?: it.image ?: it.background } ?: bot.media ?: bot.thumbnail
-        val url = cells.firstNotNullOfOrNull { it.action?.parameters?.url ?: it.link?.takeIf { link -> link.startsWith("http") } }
-            ?: image
+        val items = bot.card?.items.orEmpty()
+        val text = (listOfNotNull(bot.text) + items.flatMap { it.lines }).filter(String::isNotBlank).joinToString("\n").ifEmpty { wire.text }
+        val picture = items.firstNotNullOfOrNull { it.picture } ?: webUrl(bot.media) ?: webUrl(bot.thumbnail)
+        val url = items.firstNotNullOfOrNull { it.url } ?: picture
         if (text.isBlank() && url == null) return MessageContent.Unsupported(wire.mediaType)
-        return MessageContent.Text(text, link = url?.let { LinkPreview(it, imageUrl = image.orEmpty()) })
+        return MessageContent.Text(text, link = url?.let { LinkPreview(it, imageUrl = picture.orEmpty()) })
     }
 
     private companion object {
-        val TAG = Regex("<[^>]*>")
         val FILES = setOf(MediaType.PHOTO, MediaType.OLD_VOICE, MediaType.VIDEO, MediaType.FILE, MediaType.OLD_VIDEO_NOTE)
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,11 +40,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import hu.xtn.nova.R
+import hu.xtn.nova.data.BubbleSpacing
 import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.Reaction
 import hu.xtn.nova.media.ViberPhoto
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.Quote
+import hu.xtn.nova.protocol.chat.ViberReactions
 import hu.xtn.nova.ui.components.Avatar
 import hu.xtn.nova.ui.components.StatusIcon
 import hu.xtn.nova.ui.components.formatTime
@@ -59,6 +62,9 @@ interface MessageActions {
     fun openQuoted(token: Long)
     fun openProfile(memberId: String)
 }
+
+/** How close the bubbles of the conversation are, as chosen in the settings. */
+val LocalBubbleSpacing = staticCompositionLocalOf { BubbleSpacing.NORMAL }
 
 private val BubbleWidth = 300.dp
 private val Large = 18.dp
@@ -77,7 +83,7 @@ fun MessageBubble(
     val isOwn = message.senderId == null
     val shape = bubbleShape(isOwn, row.startsRun, row.endsRun)
     Row(
-        Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = if (row.startsRun) 8.dp else 2.dp),
+        Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = LocalBubbleSpacing.current.between.dp * if (row.startsRun) 4 else 1),
         horizontalArrangement = if (isOwn) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -97,7 +103,10 @@ fun MessageBubble(
                 color = bubbleColor(message),
                 contentColor = if (isOwn) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.widthIn(max = BubbleWidth).clip(shape)
-                    .combinedClickable(onLongClick = { actions.longClick(message) }) { actions.click(message) },
+                    .combinedClickable(
+                        onLongClick = { actions.longClick(message) },
+                        onDoubleClick = { actions.react(message, ViberReactions.first()) }.takeIf { message.token != null && !message.isDeleted },
+                    ) { actions.click(message) },
             ) {
                 Column(Modifier.width(IntrinsicSize.Max)) {
                     if (isGroup && !isOwn && row.startsRun && message.hasBubble) SenderName(name)
@@ -200,6 +209,7 @@ fun MessageFooter(message: Message, color: Color = MaterialTheme.colorScheme.onS
     val style = MaterialTheme.typography.labelSmall
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         if (message.timerSeconds > 0) Icon(Icons.Rounded.Timer, null, Modifier.size(12.dp), color)
+        if (message.isRetracted) Text(stringResource(R.string.deleted), style = style, color = MaterialTheme.colorScheme.error)
         if (message.editedAt != null) Text(stringResource(R.string.edited), style = style, color = color)
         Text(formatTime(LocalContext.current, message.sentAt), style = style, color = color)
         if (message.senderId == null && !message.isDeleted) StatusIcon(message.status, color, Modifier.size(15.dp))

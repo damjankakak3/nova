@@ -30,6 +30,12 @@ class MediaFiles(private val context: Context) {
         return FileProvider.getUriForFile(context, "${context.packageName}.files", shared)
     }
 
+    val cacheSize: Long get() = context.cacheDir.walk().filter(File::isFile).sumOf(File::length)
+
+    fun clearCache() {
+        context.cacheDir.walk().filter(File::isFile).forEach { it.delete() }
+    }
+
     fun deleteAll() {
         directory.listFiles().orEmpty().forEach { it.delete() }
         photos.listFiles().orEmpty().forEach { it.delete() }

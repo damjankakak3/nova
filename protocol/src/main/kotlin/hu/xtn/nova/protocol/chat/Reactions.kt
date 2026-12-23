@@ -4,7 +4,10 @@ import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
 import hu.xtn.nova.protocol.wire.frame
 
-/** The reactions Viber draws itself have a number; every other emoji is sent as text with [EMOJI]. */
+/** The reactions that every Viber client offers, the purple heart first. */
+val ViberReactions = listOf("💜", "😄", "😮", "😢", "😡", "👍")
+
+/** The reactions of Viber have a number; every other emoji is sent as text with [EMOJI]. */
 internal object ReactionCode {
     const val NONE = 0
     const val HEART = 1
@@ -13,17 +16,16 @@ internal object ReactionCode {
     /** Clients from before the thumbs-up only know the numbers up to this one. */
     const val LAST_OLD = 5
 
-    private val builtIn = listOf("💜", "😄", "😮", "😢", "😡", "👍")
     private val names = listOf("(purple_heart)", "(laugh)", "(oh)", "(sad)", "(angry)", "(like)")
 
     fun of(emoji: String?): Int = when (emoji) {
         null -> NONE
-        in builtIn -> builtIn.indexOf(emoji) + 1
+        in ViberReactions -> ViberReactions.indexOf(emoji) + 1
         else -> EMOJI
     }
 
     fun emoji(code: Int, text: String?): String? =
-        if (code == NONE) null else text?.ifEmpty { null } ?: builtIn.getOrElse(code - 1) { builtIn.first() }
+        if (code == NONE) null else text?.ifEmpty { null } ?: ViberReactions.getOrElse(code - 1) { ViberReactions.first() }
 
     /** What clients that know no reactions show instead. */
     fun fallbackText(emoji: String): String = names.getOrElse(of(emoji) - 1) { emoji }

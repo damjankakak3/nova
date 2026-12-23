@@ -42,4 +42,5 @@
     <string name="background_connection">Háttérkapcsolat</string>
     <string name="join_group_question">Csatlakozol a csoporthoz?</string>
     <string name="join">Csatlakozás</string>
+    <string name="note">Jegyzet</string>
 </resources>

@@ -3,6 +3,7 @@ package hu.xtn.nova
 import android.content.Context
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.account.AccountStore
+import hu.xtn.nova.connection.NetworkMonitor
 import hu.xtn.nova.data.Contact
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.SettingsStore
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /** The objects that live as long as the process. */
 class AppContainer(private val context: Context) {
     val settings = SettingsStore(context)
+    val network = NetworkMonitor(context)
     private val accounts = AccountStore(context)
     private val _session = MutableStateFlow(accounts.account.value?.let(::open))
 
@@ -24,7 +26,7 @@ class AppContainer(private val context: Context) {
     /** Starts using [account]. The [preKeys] are those that were handed out before it was moved here. */
     suspend fun signIn(account: Account, phone: String = "", preKeys: List<PreKey> = emptyList()) {
         check(_session.value == null) { "already signed in" }
-        val session = AccountSession(context, account, settings)
+        val session = AccountSession(context, account, settings, network)
         session.database.keys().addPreKeys(preKeys.map(StoredPreKey::of))
         session.database.contacts().put(listOf(Contact(account.memberId, phone = phone)))
         accounts.save(account)
@@ -44,5 +46,5 @@ class AppContainer(private val context: Context) {
         accounts.clear()
     }
 
-    private fun open(account: Account) = AccountSession(context, account, settings).apply { start() }
+    private fun open(account: Account) = AccountSession(context, account, settings, network).apply { start() }
 }

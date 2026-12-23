@@ -12,20 +12,26 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.size.Precision
 import coil3.toBitmap
+import hu.xtn.nova.data.SettingsStore
 import hu.xtn.nova.media.Thumbnails.toJpeg
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.RemoteFile
 import hu.xtn.nova.protocol.media.FileKind
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** A file that is ready to be sent: [localFile] is its name in [MediaFiles]. */
 class Attachment(val content: MessageContent, val localFile: String, val thumbnail: ByteArray? = null)
 
 /** Turns what the user picked into something to send. The pick itself is copied, as it may not stay readable. */
-class MediaPreparer(private val context: Context, private val files: MediaFiles, private val videos: VideoCompressor) {
+class MediaPreparer(
+    private val context: Context,
+    private val files: MediaFiles,
+    private val videos: VideoCompressor,
+    private val settings: SettingsStore,
+) {
 
     suspend fun prepare(uri: Uri, caption: String = ""): Attachment = withContext(Dispatchers.IO) {
         val type = context.contentResolver.getType(uri).orEmpty()
@@ -39,7 +45,7 @@ class MediaPreparer(private val context: Context, private val files: MediaFiles,
 
     /** Photos are always encoded anew. That turns them upright and removes the place where they were taken. */
     private suspend fun photo(uri: Uri, caption: String): Attachment {
-        val picture = decode(uri, MAX_PHOTO_SIDE)
+        val picture = decode(uri, settings.settings.value.mediaQuality.photoSide)
         val name = files.newName("jpg")
         files[name].writeBytes(picture.toJpeg(PHOTO_QUALITY))
         val file = RemoteFile(name = displayName(uri).substringBeforeLast('.') + ".jpg", size = files[name].length(), kind = FileKind.PHOTO)
@@ -48,7 +54,7 @@ class MediaPreparer(private val context: Context, private val files: MediaFiles,
 
     private suspend fun gif(uri: Uri): Attachment {
         val name = copy(uri, "gif")
-        val picture = decode(Uri.fromFile(files[name]), MAX_PHOTO_SIDE)
+        val picture = decode(Uri.fromFile(files[name]), MAX_GIF_SIDE)
         val file = RemoteFile(name = displayName(uri), size = files[name].length(), kind = FileKind.DOCUMENT)
         return Attachment(MessageContent.Gif(file = file, width = picture.width, height = picture.height), name, Thumbnails.small(picture))
     }
@@ -110,7 +116,7 @@ class MediaPreparer(private val context: Context, private val files: MediaFiles,
     }
 
     private companion object {
-        const val MAX_PHOTO_SIDE = 2048
+        const val MAX_GIF_SIDE = 1024
         const val PHOTO_QUALITY = 87
         const val MAX_DOCUMENT_SIZE = 100L * 1024 * 1024
     }

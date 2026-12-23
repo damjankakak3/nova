@@ -59,8 +59,6 @@ class ViberConnection private constructor(
     override fun close() = socket.close()
 
     companion object {
-        const val DEFAULT_HOST = "52.0.252.2"
-        private const val PORT = 5242
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val LOGIN_TIMEOUT_MS = 10_000
 
@@ -69,14 +67,13 @@ class ViberConnection private constructor(
             credentials: DeviceCredentials,
             profile: DeviceProfile,
             startupCounter: Long,
-            host: String = DEFAULT_HOST,
-            port: Int = PORT,
+            server: ServerAddress = ServerAddress.KNOWN.first(),
         ): ViberConnection = withContext(Dispatchers.IO) {
             val socket = Socket()
             try {
                 socket.tcpNoDelay = true
                 socket.keepAlive = true
-                socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
+                socket.connect(InetSocketAddress(server.host, server.port), CONNECT_TIMEOUT_MS)
                 socket.soTimeout = LOGIN_TIMEOUT_MS
                 logIn(socket, credentials, profile, startupCounter).also { socket.soTimeout = 0 }
             } catch (failure: Throwable) {

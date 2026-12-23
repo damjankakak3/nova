@@ -20,4 +20,11 @@ import kotlinx.serialization.Serializable
 @Serializable data class VideoNoteRoute(val chatId: Long)
 @Serializable data class SafetyNumberRoute(val memberId: String)
 
+@Serializable data object ConnectionRoute
+@Serializable data object AppearanceRoute
+@Serializable data object PrivacyRoute
+@Serializable data object ChatSettingsRoute
+@Serializable data object NotificationSettingsRoute
+@Serializable data object StorageRoute
+@Serializable data object EncryptionRoute
 @Serializable data object LinkedDevicesRoute

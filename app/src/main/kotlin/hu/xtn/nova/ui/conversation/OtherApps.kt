@@ -6,7 +6,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.ContactsContract
 import android.webkit.MimeTypeMap
+import hu.xtn.nova.data.Contact
 
 /** Starts another app. Returns false if there is none for this. */
 fun Context.start(intent: Intent): Boolean = try {
@@ -28,6 +30,12 @@ fun Context.share(uri: Uri, name: String) {
 
 fun Context.copy(text: String) =
     getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
+
+/** Opens the address book to save [contact] there. */
+fun Context.saveContact(contact: Contact) = start(
+    Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
+        .putExtra(ContactsContract.Intents.Insert.NAME, contact.name).putExtra(ContactsContract.Intents.Insert.PHONE, contact.phone),
+)
 
 fun mimeType(name: String): String =
     MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "*/*"

@@ -222,10 +222,10 @@ abstract class Call(
         }
     }
 
-    protected companion object {
-        const val RINGING_MS = 60_000L
-        const val PATIENCE_MS = 3_000L
-        const val MAX_RECONNECTIONS = 3
+    companion object {
+        private const val RINGING_MS = 60_000L
+        private const val PATIENCE_MS = 3_000L
+        private const val MAX_RECONNECTIONS = 3
 
         fun endOf(status: CallStatus): CallEnd = when (status) {
             CallStatus.BUSY -> CallEnd.BUSY

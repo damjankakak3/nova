@@ -4,10 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +46,8 @@ import hu.xtn.nova.R
 import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.MessageStatus
 import hu.xtn.nova.protocol.chat.MessageContent
+import hu.xtn.nova.protocol.chat.ViberReactions
+import hu.xtn.nova.ui.components.EmojiPicker
 
 enum class MessageAction(val icon: ImageVector, val label: Int) {
     RETRY(Icons.Rounded.Refresh, R.string.try_again),
@@ -66,19 +67,14 @@ private fun Message.actions(canWrite: Boolean, hasFile: Boolean): List<MessageAc
         MessageAction.RETRY -> status == MessageStatus.FAILED
         MessageAction.REPLY -> canWrite && isSent && content !is MessageContent.Call
         MessageAction.COPY -> !isDeleted && text.isNotEmpty()
-        MessageAction.EDIT -> canWrite && isSent && senderId == null && content is MessageContent.Text
+        MessageAction.EDIT -> canWrite && isSent && senderId == null &&
+            (content is MessageContent.Text || content is MessageContent.Photo || content is MessageContent.Video)
         MessageAction.FORWARD -> !isDeleted && content !is MessageContent.Call && content !is MessageContent.Unsupported
         MessageAction.SHARE -> !isDeleted && hasFile
         MessageAction.INFO -> isSent
         MessageAction.SELECT, MessageAction.DELETE -> true
     }
 }
-
-private val QuickReactions = listOf("❤️", "👍", "😂", "😮", "😢", "😡")
-private val MoreReactions = (
-    "😀 😃 😄 😁 😅 🤣 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😜 🤪 🤗 🤭 🤫 🤔 😐 😏 🙄 😬 😌 😴 🤒 🤯 🥳 😎 🤓 😕 😳 🥺 😭 😱 😤 🤬 💀 " +
-        "💩 🤡 👻 👀 👎 👌 🤞 🤘 👏 🙌 🙏 💪 🔥 ✨ 🎉 💯 ✅ ❌ 💔 🧡 💛 💚 💙 💜 🖤 🌹 ☕ 🍺 🍕 ⚽"
-    ).split(' ')
 
 /** What can be done with the [message] that was long pressed. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,45 +88,37 @@ fun MessageSheet(
     onAction: (MessageAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var showsMore by remember { mutableStateOf(false) }
+    var showsAll by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+        if (showsAll) EmojiPicker(Modifier.fillMaxWidth().height(420.dp)) { onDismiss(); onReact(it) }
+        else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             if (canWrite && message.token != null && !message.isDeleted) {
-                Reactions(ownReaction, showsMore, onMore = { showsMore = true }) { onDismiss(); onReact(it) }
+                Reactions(ownReaction, onMore = { showsAll = true }) { onDismiss(); onReact(it) }
             }
-            if (!showsMore) message.actions(canWrite, hasFile).forEach { action ->
+            message.actions(canWrite, hasFile).forEach { action ->
                 SheetRow(action.icon, stringResource(action.label)) { onDismiss(); onAction(action) }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Reactions(own: String?, showsMore: Boolean, onMore: () -> Unit, onReact: (String) -> Unit) {
-    FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        val quick = if (own == null || own in QuickReactions) QuickReactions else listOf(own) + QuickReactions.dropLast(1)
-        (if (showsMore) quick + (MoreReactions - quick.toSet()) else quick).forEach { emoji ->
+private fun Reactions(own: String?, onMore: () -> Unit, onReact: (String) -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp), Arrangement.SpaceBetween) {
+        val offered = if (own == null || own in ViberReactions) ViberReactions else listOf(own) + ViberReactions.dropLast(1)
+        offered.forEach { emoji ->
             Surface(
                 onClick = { onReact(emoji) },
                 shape = CircleShape,
                 color = if (emoji == own) MaterialTheme.colorScheme.tertiaryContainer else Color.Transparent,
             ) {
-                Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 26.sp) }
+                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Text(emoji, fontSize = 26.sp) }
             }
         }
-        if (!showsMore) {
-            Surface(onClick = onMore, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Add, stringResource(R.string.more))
-                }
-            }
+        Surface(onClick = onMore, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, stringResource(R.string.more)) }
         }
     }
-}
 
 /** One line of a sheet: an icon and what it stands for. */
 @Composable

@@ -4,8 +4,10 @@ import hu.xtn.nova.data.Chat
 import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.MessageStatus
 import hu.xtn.nova.data.NovaDatabase
+import hu.xtn.nova.data.PollOptionText
 import hu.xtn.nova.data.Reaction
 import hu.xtn.nova.data.ReceivedToken
+import hu.xtn.nova.data.SettingsStore
 import hu.xtn.nova.data.plainText
 import hu.xtn.nova.protocol.chat.ChatAction
 import hu.xtn.nova.protocol.chat.MessageContent
@@ -22,7 +24,7 @@ data class Origin(
 )
 
 /** Applies what other devices did to the stored chats. Call it inside the transaction that decrypted it. */
-class MessageStore(database: NovaDatabase) {
+class MessageStore(database: NovaDatabase, private val settings: SettingsStore) {
     private val chats = database.chats()
     private val contacts = database.contacts()
     private val messages = database.messages()
@@ -43,7 +45,7 @@ class MessageStore(database: NovaDatabase) {
         }
         is ChatAction.Edit -> null.also { edit(chat, action, origin) }
         is ChatAction.React -> null.also { react(chat.id, action.token, action.emoji, origin) }
-        is ChatAction.PollOptionPosted -> null // the poll that follows repeats the text
+        is ChatAction.PollOptionPosted -> null.also { addPollOption(chat.id, origin.token ?: 0, action.text) }
     }
 
     suspend fun react(chatId: Long, token: Long, emoji: String?, origin: Origin) {
@@ -57,9 +59,10 @@ class MessageStore(database: NovaDatabase) {
 
     suspend fun addEvent(chat: Chat, event: MessageContent.Event, origin: Origin) = insert(chat, origin, event)
 
-    /** Replaces a message that was deleted for everyone with a placeholder. */
+    /** Replaces a message that was deleted for everyone with a placeholder, or marks it if the user wants to keep those. */
     suspend fun delete(chatId: Long, token: Long) {
         val message = messages.findByToken(chatId, token) ?: return
+        if (message.senderId != null && settings.settings.value.keepsDeletedMessages) return messages.update(message.copy(isRetracted = true))
         messages.update(
             message.copy(
                 content = MessageContent.Text(""), text = "", quote = null, isDeleted = true, localFile = null, thumbnail = null,
@@ -67,8 +70,23 @@ class MessageStore(database: NovaDatabase) {
         )
     }
 
-    private suspend fun add(chat: Chat, action: ChatAction.NewMessage, origin: Origin) =
-        insert(chat, origin, action.content, action)
+    private suspend fun add(chat: Chat, action: ChatAction.NewMessage, origin: Origin): Message? {
+        val content = action.content
+        if (content !is MessageContent.Poll) return insert(chat, origin, content, action)
+        val texts = messages.pollOptions(content.options.map { it.token }).associate { it.token to it.text }
+        val options = content.options.map { if (it.text.isEmpty()) it.copy(text = texts[it.token].orEmpty()) else it }
+        return insert(chat, origin, content.copy(options = options), action)
+    }
+
+    /** Remembers the text for the poll that will follow, or completes the poll if it was faster. */
+    private suspend fun addPollOption(chatId: Long, token: Long, text: String) {
+        messages.putPollOption(PollOptionText(token, text))
+        for (message in messages.latestPolls(chatId)) {
+            val poll = message.content as? MessageContent.Poll ?: continue
+            if (poll.options.none { it.token == token && it.text.isEmpty() }) continue
+            messages.updateContent(message.id, poll.copy(options = poll.options.map { if (it.token == token) it.copy(text = text) else it }))
+        }
+    }
 
     private suspend fun insert(
         chat: Chat,

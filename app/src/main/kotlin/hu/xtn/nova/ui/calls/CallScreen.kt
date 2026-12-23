@@ -29,15 +29,18 @@ import androidx.compose.material.icons.rounded.Headset
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +68,7 @@ import hu.xtn.nova.call.CallEnd
 import hu.xtn.nova.call.CallPerson
 import hu.xtn.nova.call.CallPhase
 import hu.xtn.nova.call.CallState
+import hu.xtn.nova.call.GroupCall
 import hu.xtn.nova.call.SoundOutput
 import hu.xtn.nova.data.Contact
 import hu.xtn.nova.media.ViberPhoto
@@ -73,6 +77,7 @@ import hu.xtn.nova.ui.chats.photo
 import hu.xtn.nova.ui.chats.title
 import hu.xtn.nova.ui.components.Avatar
 import hu.xtn.nova.ui.components.formatDuration
+import hu.xtn.nova.ui.people.PersonRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 
@@ -118,7 +123,7 @@ fun CallScreen(call: Call, isSmall: Boolean, onAnswer: (withVideo: Boolean) -> U
                 )
             }
             if (showsControls || !hidesControls) {
-                TopLine(title, statusOf(state), onLeave)
+                TopLine(title, statusOf(state), onLeave) { if (call is GroupCall && state.phase == CallPhase.CONNECTED) InviteButton(call, state) }
                 Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))).safeDrawingPadding().padding(vertical = 28.dp),
@@ -135,7 +140,7 @@ fun CallScreen(call: Call, isSmall: Boolean, onAnswer: (withVideo: Boolean) -> U
 }
 
 @Composable
-private fun TopLine(title: String, status: String, onLeave: () -> Unit) = Box(
+private fun TopLine(title: String, status: String, onLeave: () -> Unit, action: @Composable () -> Unit) = Box(
     Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))).safeDrawingPadding().padding(8.dp),
 ) {
     IconButton(onLeave) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.minimize)) }
@@ -143,6 +148,7 @@ private fun TopLine(title: String, status: String, onLeave: () -> Unit) = Box(
         Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(status, style = MaterialTheme.typography.bodyMedium, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center)
     }
+    Box(Modifier.align(Alignment.TopEnd)) { action() }
 }
 
 /** The state of the call in words, or how long it has been going on. */
@@ -181,8 +187,8 @@ fun statusOf(state: CallState): String {
 @Composable
 private fun PeopleGrid(call: Call, state: CallState) {
     val session = LocalSession.current
-    val contacts by remember(call) { session.database.contacts().observeMembers(call.chatId) }.collectAsStateWithLifecycle(emptyList())
-    val names = contacts.associate { it.member.memberId to it }
+    val found by remember(call) { session.database.contacts().observeMembers(call.chatId) }.collectAsStateWithLifecycle(emptyList())
+    val members = found.associateBy { it.memberId }
     val self by remember { session.database.contacts().observe(session.account.memberId) }.collectAsStateWithLifecycle(null)
     val tiles = state.people.size + 1
     val columns = if (tiles <= 2) 1 else 2
@@ -194,18 +200,18 @@ private fun PeopleGrid(call: Call, state: CallState) {
                 if (person == null) {
                     PersonTile(
                         CallPerson(session.account.memberId, isMicrophoneOn = state.isMicrophoneOn, video = state.camera?.track),
-                        stringResource(R.string.you), self?.photo, call, modifier, isMirrored = state.camera?.isFront == true,
+                        stringResource(R.string.you), photoOf(self?.photoId), call, modifier, isMirrored = state.camera?.isFront == true,
                     )
                 } else {
-                    val member = names[person.memberId]
-                    PersonTile(person, member?.name ?: stringResource(R.string.unknown_person), member?.contact?.photo, call, modifier)
+                    val member = members[person.memberId]
+                    PersonTile(person, member?.name ?: stringResource(R.string.unknown_person), photoOf(member?.photoId), call, modifier)
                 }
             }
         }
     }
 }
 
-private val Contact.photo: ViberPhoto? get() = photoId.ifEmpty { null }?.let(::ViberPhoto)
+private fun photoOf(id: String?): ViberPhoto? = id?.ifEmpty { null }?.let(::ViberPhoto)
 
 @Composable
 private fun PersonTile(person: CallPerson, name: String, photo: ViberPhoto?, call: Call, modifier: Modifier, isMirrored: Boolean = false) {
@@ -271,6 +277,26 @@ private fun Controls(call: Call, state: CallState, onCamera: (isOn: Boolean) -> 
         ) { call.setMicrophone(!state.isMicrophoneOn) }
         RoundButton(Icons.Rounded.CallEnd, stringResource(R.string.hang_up), END, onClick = call::hangUp)
     }
+
+/** Rings members of the group who are not in the call. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InviteButton(call: GroupCall, state: CallState) {
+    val session = LocalSession.current
+    var isOpen by remember { mutableStateOf(false) }
+    IconButton({ isOpen = true }, Modifier.size(48.dp)) { Icon(Icons.Rounded.PersonAdd, stringResource(R.string.add_people)) }
+    if (!isOpen) return
+    val members by remember { session.database.contacts().observeMembers(call.chatId) }.collectAsStateWithLifecycle(emptyList())
+    val present = state.people.filter { it.presence in setOf(CallPerson.Presence.HERE, CallPerson.Presence.CONNECTING) }.map { it.memberId }.toSet()
+    ModalBottomSheet({ isOpen = false }) {
+        members.filter { it.memberId !in present && it.memberId != session.account.memberId }.forEach { member ->
+            PersonRow(
+                Contact(member.memberId, name = member.name.orEmpty(), photoId = member.photoId.orEmpty()),
+                Modifier.clickable { isOpen = false; call.invite(listOf(member.memberId)) },
+            )
+        }
+    }
+}
 
 /** Switches between the ear and the speaker, or offers a choice if there is a headset as well. */
 @Composable

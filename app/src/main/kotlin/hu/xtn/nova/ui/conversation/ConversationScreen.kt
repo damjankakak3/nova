@@ -47,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -83,6 +84,7 @@ import hu.xtn.nova.media.Transfer
 import hu.xtn.nova.media.ViberPhoto
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.remoteFile
+import hu.xtn.nova.protocol.client.ConnectionState
 import hu.xtn.nova.ui.LocalSession
 import hu.xtn.nova.ui.calls.CallButtons
 import hu.xtn.nova.ui.calls.RunningCallBar
@@ -97,6 +99,8 @@ import hu.xtn.nova.ui.navigation.ConversationRoute
 import hu.xtn.nova.ui.navigation.MediaViewerRoute
 import hu.xtn.nova.ui.navigation.VideoNoteRoute
 import hu.xtn.nova.ui.sessionViewModel
+import hu.xtn.nova.ui.settings.ScaledText
+import hu.xtn.nova.ui.settings.connectionStatus
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -198,13 +202,16 @@ private fun ConversationScreen(route: ConversationRoute, navController: NavContr
             if (state.selected.isEmpty()) Column {
                 ConversationBar(state.partner, viewModel, navController)
                 RunningCallBar(route.chatId)
+                StrangerBar(state, viewModel::block)
             } else SelectionBar(state.selection, viewModel, onForward = { overlay = Overlay.Forward(it) }, onDelete = { overlay = Overlay.Delete(it) })
         },
         bottomBar = { BottomArea(state, settings.sendsWithEnter, viewModel) { overlay = Overlay.Attach } },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box {
-            MessageList(state, transfers, list, highlighted, viewModel, actions, padding)
+            CompositionLocalProvider(LocalBubbleSpacing provides settings.bubbleSpacing) {
+                ScaledText(settings.textSize) { MessageList(state, transfers, list, highlighted, viewModel, actions, padding) }
+            }
             ScrollDownButton(list, Modifier.align(Alignment.BottomEnd).padding(padding).padding(12.dp))
         }
     }
@@ -247,6 +254,20 @@ private fun ConversationScreen(route: ConversationRoute, navController: NavContr
         is Overlay.Info -> state.partner?.let { MessageInfoSheet(current.message, it, state.reactions, viewModel::seenBy, close) }
         is Overlay.Forward -> ChatPicker(onPicked = { viewModel.forward(current.messages, it) }, onDismiss = close)
         is Overlay.Delete -> DeleteDialog(current.messages, onDelete = { viewModel.delete(current.messages, it) }, close)
+    }
+}
+
+/** Offers to save or block someone who is not in the address book, as long as nobody has answered them. */
+@Composable
+private fun StrangerBar(state: ConversationState, onBlock: () -> Unit) {
+    val contact = state.partner?.contact ?: return
+    val rows = state.rows ?: return
+    val isKnown = contact.savedName.isNotEmpty() || contact.isBlocked || contact.memberId == LocalSession.current.account.memberId
+    if (isKnown || rows.isEmpty() || rows.any { it is ConversationRow.Bubble && it.item.message.senderId == null }) return
+    val context = LocalContext.current
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
+        TextButton(onBlock, Modifier.weight(1f)) { Text(stringResource(R.string.block), color = MaterialTheme.colorScheme.error) }
+        if (contact.phone.isNotEmpty()) TextButton({ context.saveContact(contact) }, Modifier.weight(1f)) { Text(stringResource(R.string.add_contact)) }
     }
 }
 
@@ -386,7 +407,9 @@ private fun ConversationBar(partner: Partner?, viewModel: ConversationViewModel,
                 else partner.contact?.displayName?.ifEmpty { null } ?: stringResource(R.string.unknown_person)
                 val photo = (if (chat.isGroup) chat.iconId else partner.contact?.photoId)?.ifEmpty { null }?.let(::ViberPhoto)
                 val lastOnline = presence?.lastOnlineMs
+                val connection by LocalSession.current.client.state.collectAsStateWithLifecycle()
                 val subtitle = when {
+                    connection !is ConnectionState.Online -> connectionStatus()
                     typing.isNotEmpty() && chat.isGroup ->
                         typing.mapNotNull { partner.nameOf(it.memberId)?.substringBefore(' ') }.joinToString() + " " + stringResource(R.string.typing)
                     typing.isNotEmpty() -> stringResource(R.string.typing)
@@ -449,7 +472,11 @@ private fun SelectionBar(
 private fun BottomArea(state: ConversationState, sendsWithEnter: Boolean, viewModel: ConversationViewModel, onAttach: () -> Unit) {
     val partner = state.partner ?: return
     when {
-        partner.isReachable -> Composer(state, sendsWithEnter, viewModel, onAttach)
+        partner.isReachable -> Column {
+            val lacksKey by viewModel.lacksGroupKey.collectAsStateWithLifecycle(false)
+            if (lacksKey) Notice(stringResource(R.string.waiting_for_group_key))
+            Composer(state, sendsWithEnter, viewModel, onAttach)
+        }
         partner.contact?.isBlocked == true -> TextButton(viewModel::unblock, Modifier.fillMaxWidth().navigationBarsPadding()) {
             Text(stringResource(R.string.unblock))
         }

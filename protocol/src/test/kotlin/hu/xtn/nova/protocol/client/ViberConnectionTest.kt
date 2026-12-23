@@ -1,6 +1,7 @@
 package hu.xtn.nova.protocol.client
 
 import hu.xtn.nova.protocol.crypto.randomBytes
+import hu.xtn.nova.protocol.transport.ServerAddress
 import hu.xtn.nova.protocol.transport.FakeServer
 import hu.xtn.nova.protocol.transport.KeepAlive
 import hu.xtn.nova.protocol.transport.LoginRejected
@@ -20,7 +21,7 @@ class ViberConnectionTest {
     private val profile = DeviceProfile("Phone", "15", "session", ByteArray(32), ByteArray(32), ByteArray(32))
 
     private suspend fun open(server: FakeServer) =
-        ViberConnection.open(credentials, profile, startupCounter = 1, host = "127.0.0.1", port = server.port)
+        ViberConnection.open(credentials, profile, startupCounter = 1, server = ServerAddress("127.0.0.1", server.port))
 
     @Test
     fun `logs in and exchanges messages`() = runBlocking {

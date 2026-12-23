@@ -1,8 +1,12 @@
 package hu.xtn.nova.ui.chats
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,8 +21,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MarkChatRead
 import androidx.compose.material.icons.rounded.MarkChatUnread
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Unarchive
@@ -39,7 +43,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -55,13 +61,17 @@ import hu.xtn.nova.protocol.client.ConnectionState
 import hu.xtn.nova.ui.components.BackButton
 import hu.xtn.nova.ui.components.ConfirmDialog
 import hu.xtn.nova.ui.components.EmptyState
+import hu.xtn.nova.ui.components.FilterChips
 import hu.xtn.nova.ui.navigation.ArchivedChatsRoute
 import hu.xtn.nova.ui.navigation.ChatsRoute
+import hu.xtn.nova.ui.navigation.ConnectionRoute
 import hu.xtn.nova.ui.navigation.ContactsRoute
 import hu.xtn.nova.ui.navigation.ConversationRoute
 import hu.xtn.nova.ui.navigation.NewGroupRoute
 import hu.xtn.nova.ui.navigation.SearchRoute
 import hu.xtn.nova.ui.sessionViewModel
+import hu.xtn.nova.ui.settings.StatusDot
+import hu.xtn.nova.ui.settings.connectionStatus
 
 fun NavGraphBuilder.chatsScreens(navController: NavController) {
     composable<ChatsRoute> { ChatsScreen(navController, showsArchive = false) }
@@ -89,9 +99,24 @@ private fun ChatsScreen(navController: NavController, showsArchive: Boolean) {
             }
         },
     ) { padding ->
-        ChatList(state, viewModel, padding) { navController.navigate(ConversationRoute(it)) }
+        Column(Modifier.padding(top = padding.calculateTopPadding())) {
+            if (!showsArchive) FilterBar(state.filter, viewModel::show)
+            ChatList(state, viewModel, PaddingValues(bottom = padding.calculateBottomPadding())) { navController.navigate(ConversationRoute(it)) }
+        }
     }
 }
+
+@Composable
+private fun FilterBar(current: ChatFilter, onSelect: (ChatFilter) -> Unit) =
+    FilterChips(ChatFilter.entries, current, { stringResource(it.label) }, onSelect)
+
+private val ChatFilter.label: Int
+    get() = when (this) {
+        ChatFilter.ALL -> R.string.all
+        ChatFilter.UNREAD -> R.string.unread
+        ChatFilter.DIRECT -> R.string.direct
+        ChatFilter.GROUPS -> R.string.groups
+    }
 
 @Composable
 private fun ChatList(state: ChatsState, viewModel: ChatsViewModel, padding: PaddingValues, onOpen: (chatId: Long) -> Unit) {
@@ -122,13 +147,13 @@ private fun ChatsBar(state: ChatsState, navController: NavController) {
     val context = LocalContext.current
     TopAppBar(
         title = {
-            Text(
-                when (state.connection) {
-                    is ConnectionState.Online -> stringResource(R.string.app_name)
-                    is ConnectionState.SignedOut -> stringResource(R.string.signed_out)
-                    ConnectionState.Connecting, ConnectionState.Offline -> stringResource(R.string.connecting)
-                },
-            )
+            Column(Modifier.clip(MaterialTheme.shapes.small).clickable { navController.navigate(ConnectionRoute) }.padding(end = 12.dp)) {
+                Text(stringResource(R.string.app_name))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StatusDot(state.connection)
+                    Text(connectionStatus(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         },
         actions = {
             if (state.connection is ConnectionState.SignedOut) {

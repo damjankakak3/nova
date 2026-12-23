@@ -24,4 +24,6 @@
     <string name="back_to_call">Back to call</string>
     <string name="group_call">Group call</string>
     <string name="microphone_needed">Calls need the microphone</string>
+    <string name="missed">Missed</string>
+    <string name="add_people">Add people</string>
 </resources>

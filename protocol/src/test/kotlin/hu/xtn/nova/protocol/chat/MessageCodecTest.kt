@@ -95,4 +95,39 @@ class MessageCodecTest {
         assertTrue(text.endsWith("(not one)"))
         assertEquals("@Anna", mentions.single().run { text.substring(start, end) })
     }
+
+    private fun content(wire: WireContent) = (decodeMessage(wire) as ChatAction.NewMessage).content
+
+    @Test
+    fun `a poll may only refer to its options`() {
+        val info = """{"poll":{"type":"poll","tokens":[6316639272534721643,"6316639272534721644"],"multiple":false,"groupID":"5","senderID":"a","mode":0}}"""
+        assertEquals(
+            MessageContent.Poll("Which?", listOf(PollOption("", 6316639272534721643), PollOption("", 6316639272534721644))),
+            content(WireContent(clientMediaType = 105, text = "Which?", info = info)),
+        )
+    }
+
+    @Test
+    fun `a link with a preview comes as a card`() {
+        val card = """[{"Columns":6,"Rows":4,"BgMedia":"https://a.example/big.jpg","ActionBody":"https://example.com/page"},
+            {"Columns":6,"Rows":1,"Text":"<b>Title &amp; more</b>","Action":{"parameters":{"url":"https://example.com/page"}}},
+            {"Columns":6,"Rows":1,"Text":"<font color='#777'>example.com</font>"}, 5]"""
+        val expected = LinkPreview("https://example.com/page", "Title & more", "example.com", "https://a.example/big.jpg")
+        for (type in listOf(7, 8, 12)) {
+            assertEquals(MessageContent.Text("https://example.com/page", link = expected), content(WireContent(type, text = card)))
+        }
+    }
+
+    @Test
+    fun `a GIF from the panel of the official app is not a link`() {
+        val info = """{"Type":"image","URL":"https://media.example/a/giphy.gif?x=1","ClientInnerMessageType":"expressionPanelGif","ThumbnailWidth":200,"ThumbnailHeight":100}"""
+        assertEquals(MessageContent.Gif("https://media.example/a/giphy.gif?x=1", width = 200, height = 100), content(WireContent(8, info = info)))
+    }
+
+    @Test
+    fun `the purple heart is a reaction of Viber`() {
+        assertEquals(1, ReactionCode.of("\uD83D\uDC9C"))
+        assertEquals("\uD83D\uDC9C", ReactionCode.emoji(1, null))
+        assertEquals(ReactionCode.EMOJI, ReactionCode.of("\u2764\uFE0F"))
+    }
 }

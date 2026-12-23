@@ -1,5 +1,6 @@
 package hu.xtn.nova.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Entity
@@ -12,6 +13,7 @@ import androidx.room.Query
 import androidx.room.Relation
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.Quote
 import kotlinx.coroutines.flow.Flow
@@ -65,6 +67,11 @@ data class Message(
     val editedAt: Long? = null,
     /** Deleted for everyone. The row stays as a placeholder without its content. */
     val isDeleted: Boolean = false,
+    /** Deleted for everyone by its sender, but kept here because the user wants that. */
+    @ColumnInfo(defaultValue = "0") val isRetracted: Boolean = false,
+    /** When the other person's device got it and when they read it; only for sent messages in direct chats. */
+    val deliveredAt: Long? = null,
+    val readAt: Long? = null,
     val timerSeconds: Int = 0,
     val expiresAt: Long? = null,
     /** Path of the downloaded or sent file, relative to the media directory. */
@@ -76,7 +83,8 @@ data class Message(
 
     override fun equals(other: Any?) = other is Message && id == other.id && token == other.token &&
         content == other.content && quote == other.quote && status == other.status && editedAt == other.editedAt &&
-        isDeleted == other.isDeleted && expiresAt == other.expiresAt && localFile == other.localFile
+        isDeleted == other.isDeleted && expiresAt == other.expiresAt && localFile == other.localFile &&
+        isRetracted == other.isRetracted && deliveredAt == other.deliveredAt && readAt == other.readAt
 
     override fun hashCode() = id.hashCode()
 }
@@ -104,6 +112,10 @@ data class Reaction(
     val sentAt: Long,
 )
 
+/** The text of a poll's option. It arrives in a hidden message before the poll that refers to it by [token]. */
+@Entity(tableName = "poll_options")
+data class PollOptionText(@PrimaryKey val token: Long, val text: String)
+
 /** A message as the conversation shows it. */
 data class MessageItem(
     @Embedded val message: Message,
@@ -116,6 +128,8 @@ data class MessageInChat(
     @Embedded val message: Message,
     @Relation(parentColumn = "chatId", entityColumn = "id") val chat: Chat,
 )
+
+class StoredFile(val type: MessageType, val localFile: String)
 
 @Dao
 interface MessageDao {
@@ -200,17 +214,29 @@ interface MessageDao {
     /** A receipt covers everything sent before it. Statuses only move forward. */
     @Query(
         """
-        UPDATE messages SET status = :status
+        UPDATE messages SET status = :status, deliveredAt = COALESCE(deliveredAt, :at),
+            readAt = CASE WHEN :status = 'READ' THEN :at ELSE readAt END
         WHERE chatId = :chatId AND senderId IS NULL AND token <= :token AND status IN (:from)
         """,
     )
-    suspend fun advanceStatus(chatId: Long, token: Long, status: MessageStatus, from: List<MessageStatus>)
+    suspend fun advanceStatus(chatId: Long, token: Long, status: MessageStatus, from: List<MessageStatus>, at: Long = System.currentTimeMillis())
 
     @Query("UPDATE messages SET localFile = :localFile WHERE id = :id")
     suspend fun setLocalFile(id: Long, localFile: String?)
 
     @Query("UPDATE messages SET content = :content WHERE id = :id")
     suspend fun updateContent(id: Long, content: MessageContent)
+
+    /** The stickers this account has sent, the last one first. */
+    @Query("SELECT content FROM messages WHERE type = 'STICKER' AND senderId IS NULL ORDER BY sentAt DESC LIMIT 200")
+    fun observeSentStickers(): Flow<List<MessageContent>>
+
+    @Query("SELECT type, localFile FROM messages WHERE localFile IS NOT NULL")
+    suspend fun filesByType(): List<StoredFile>
+
+    /** Forgets the files of received messages. Those can be downloaded again. */
+    @Query("UPDATE messages SET localFile = NULL WHERE localFile IS NOT NULL AND senderId IS NOT NULL AND type IN (:types)")
+    suspend fun forgetFiles(types: List<MessageType>)
 
     @Query("SELECT localFile FROM messages WHERE localFile IS NOT NULL")
     suspend fun localFiles(): List<String>
@@ -245,6 +271,15 @@ interface MessageDao {
 
     @Query("SELECT * FROM reactions WHERE chatId = :chatId AND messageToken = :token AND memberId = ''")
     suspend fun ownReaction(chatId: Long, token: Long): Reaction?
+
+    @Upsert
+    suspend fun putPollOption(option: PollOptionText)
+
+    @Query("SELECT * FROM poll_options WHERE token IN (:tokens)")
+    suspend fun pollOptions(tokens: List<Long>): List<PollOptionText>
+
+    @Query("SELECT * FROM messages WHERE chatId = :chatId AND type = 'POLL' ORDER BY sentAt DESC LIMIT 20")
+    suspend fun latestPolls(chatId: Long): List<Message>
 
     @Query("SELECT * FROM reactions WHERE chatId = :chatId")
     fun observeReactions(chatId: Long): Flow<List<Reaction>>

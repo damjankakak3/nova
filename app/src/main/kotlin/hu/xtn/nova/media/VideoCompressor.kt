@@ -20,11 +20,13 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
+import hu.xtn.nova.data.SettingsStore
 import hu.xtn.nova.media.Thumbnails.use
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -33,7 +35,9 @@ import kotlinx.coroutines.withContext
 class VideoSize(val width: Int, val height: Int, val durationMs: Long)
 
 /** Makes videos small enough to send, in a format every phone can play. */
-class VideoCompressor(private val context: Context) {
+class VideoCompressor(private val context: Context, private val settings: SettingsStore) {
+    private val quality get() = settings.settings.value.mediaQuality
+
     fun measure(video: File): VideoSize? = MediaMetadataRetriever().use { retriever ->
         try {
             retriever.setDataSource(video.path)
@@ -50,12 +54,12 @@ class VideoCompressor(private val context: Context) {
 
     /** Whether [video] would be a waste of data if it was sent as it is. */
     fun isWorthIt(video: File, size: VideoSize): Boolean =
-        size.durationMs > 0 && (video.length() * 8_000 / size.durationMs > ACCEPTED_BITRATE || min(size.width, size.height) > 1080)
+        size.durationMs > 0 && (video.length() * 8_000 / size.durationMs > quality.videoBitrate * 8 / 5 || min(size.width, size.height) > max(1080, quality.videoSide))
 
     suspend fun compress(video: File, size: VideoSize, target: File) {
-        val bitrate = min(TARGET_BITRATE, SIZE_LIMIT * 8_000 / size.durationMs.coerceAtLeast(1) - AUDIO_BITRATE)
+        val bitrate = min(quality.videoBitrate, SIZE_LIMIT * 8_000 / size.durationMs.coerceAtLeast(1) - AUDIO_BITRATE)
         if (bitrate < LOWEST_BITRATE) throw IOException("the video is too long")
-        val side = min(min(size.width, size.height), if (bitrate > 1_200_000) 720 else 480)
+        val side = min(min(size.width, size.height), if (bitrate >= 1_200_000) quality.videoSide else 480)
         val height = size.height * side / min(size.width, size.height) / 2 * 2
         withContext(Dispatchers.Main) { export(video, height, bitrate.toInt(), target) }
     }
@@ -86,8 +90,6 @@ class VideoCompressor(private val context: Context) {
 
     private companion object {
         const val SIZE_LIMIT = 90L * 1024 * 1024
-        const val ACCEPTED_BITRATE = 4_000_000L
-        const val TARGET_BITRATE = 2_500_000L
         const val LOWEST_BITRATE = 200_000L
         const val AUDIO_BITRATE = 160_000L
     }
