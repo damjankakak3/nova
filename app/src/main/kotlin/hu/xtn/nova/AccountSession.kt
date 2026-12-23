@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 /** Everything that exists only while an account is signed in. */
-class AccountSession(context: Context, val account: Account, settings: SettingsStore) {
+class AccountSession(context: Context, val account: Account, private val settings: SettingsStore) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val database = NovaDatabase.open(context)
@@ -68,7 +68,8 @@ class AccountSession(context: Context, val account: Account, settings: SettingsS
     val preparer = MediaPreparer(context, files, videos)
     val voiceRecorder = VoiceRecorder(context, files)
 
-    init {
+    /** Connects. Nothing is received before this. */
+    fun start() {
         client.on(CommunitiesUpdate.TYPE) { counters.setCommunitiesCursor(CommunitiesUpdate.read(it).cursor) }
         contacts.register()
         presence.register()

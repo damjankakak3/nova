@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sign_in">Telefonszám</string>
+    <string name="sign_in_hint">A számot most használó telefonon a Viber kijelentkezik.</string>
+    <string name="country">Ország</string>
+    <string name="phone_number">Szám</string>
+    <string name="next">Tovább</string>
+    <string name="import_session">Munkamenetfájl importálása</string>
+    <string name="code">Kód</string>
+    <string name="code_by_sms">6 jegyű kód az SMS-ből</string>
+    <string name="code_by_call">A hívó szám utolsó 4 jegye</string>
+    <string name="code_on_other_device">6 jegyű kód a másik eszköz Viberjéből</string>
+    <string name="viber_pin">Viber PIN-kód</string>
+    <string name="send_sms">SMS küldése</string>
+    <string name="call_me">Hívást kérek</string>
+    <string name="change_number">Másik szám</string>
+    <string name="number_blocked">A Viber nem fogadja el ezt a számot.</string>
+    <string name="wrong_number">Hibás szám.</string>
+    <string name="wrong_code">Hibás kód.</string>
+    <string name="wrong_pin">Hibás PIN-kód.</string>
+    <string name="code_expired">A kód lejárt.</string>
+    <string name="too_many_attempts">Túl sok próbálkozás. Próbáld később.</string>
+    <string name="sign_in_failed">Nem sikerült a bejelentkezés.</string>
+    <string name="no_connection">Nincs kapcsolat.</string>
+</resources>

@@ -1,6 +1,7 @@
 package hu.xtn.nova.account
 
 import android.content.Context
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
@@ -18,6 +19,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.security.KeyStore
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -28,12 +30,27 @@ class Account(
     val credentials: DeviceCredentials,
     val profile: DeviceProfile,
     val keys: DeviceKeys,
-    /** In international format with a leading +. */
-    val phone: String,
     /** Two-letter code of the country the number is registered in. */
     val country: String,
 ) {
     val memberId: String get() = credentials.memberId
+
+    companion object {
+        /** An account that this phone has just been registered for, or that was moved to it with its [keys]. */
+        fun create(credentials: DeviceCredentials, country: String, keys: DeviceKeys = DeviceKeys.generate()) = Account(
+            credentials,
+            DeviceProfile(
+                model = Build.MODEL,
+                osVersion = Build.VERSION.RELEASE,
+                sessionId = UUID.randomUUID().toString(),
+                identityKey = keys.identity.public,
+                fallbackKey = keys.fallback.key.public,
+                fallbackRatchetKey = keys.fallback.ratchet.public,
+            ),
+            keys,
+            country,
+        )
+    }
 }
 
 /** Keeps the account in one file, encrypted with a key that never leaves the Android Keystore. */
@@ -90,7 +107,6 @@ private class StoredAccount(
     val udid: String,
     val deviceKey: String,
     val memberId: String,
-    val phone: String,
     val country: String,
     val model: String,
     val osVersion: String,
@@ -107,7 +123,7 @@ private class StoredAccount(
         return Account(
             DeviceCredentials(udid.decode(), deviceKey.decode(), memberId),
             DeviceProfile(model, osVersion, sessionId, keys.identity.public, keys.fallback.key.public, keys.fallback.ratchet.public),
-            keys, phone, country,
+            keys, country,
         )
     }
 }
@@ -116,7 +132,6 @@ private fun Account.toStored() = StoredAccount(
     udid = credentials.udid.encode(),
     deviceKey = credentials.deviceKey.encode(),
     memberId = credentials.memberId,
-    phone = phone,
     country = country,
     model = profile.model,
     osVersion = profile.osVersion,

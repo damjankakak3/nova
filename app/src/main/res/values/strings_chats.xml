@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connecting">Connecting…</string>
+    <string name="signed_out">Signed out</string>
+    <string name="sign_in_again">Sign in again</string>
+    <string name="no_chats">No chats</string>
+    <string name="new_message">New message</string>
+    <string name="new_group">New group</string>
+    <string name="archive">Archive</string>
+    <string name="to_archive">Move to archive</string>
+    <string name="unarchive">Move out of archive</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="pinned">Pinned</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="muted">Muted</string>
+    <string name="mark_read">Mark as read</string>
+    <string name="mark_unread">Mark as unread</string>
+    <plurals name="delete_chats">
+        <item quantity="one">Delete this chat?</item>
+        <item quantity="other">Delete %d chats?</item>
+    </plurals>
+    <string name="typing">typing…</string>
+    <string name="draft">Draft:</string>
+
+    <string name="status_queued">Waiting</string>
+    <string name="status_sent">Sent</string>
+    <string name="status_delivered">Delivered</string>
+    <string name="status_read">Seen</string>
+    <string name="status_failed">Not sent</string>
+
+    <string name="photo">Photo</string>
+    <string name="video">Video</string>
+    <string name="video_note">Video note</string>
+    <string name="voice_message">Voice message</string>
+    <string name="file">File</string>
+    <string name="gif">GIF</string>
+    <string name="sticker">Sticker</string>
+    <string name="location">Location</string>
+    <string name="contact">Contact</string>
+    <string name="poll">Poll</string>
+    <string name="voice_call">Voice call</string>
+    <string name="video_call">Video call</string>
+    <string name="deleted_message">Deleted message</string>
+    <string name="unsupported_message">Message only shown by Viber</string>
+    <string name="chat_changed">Chat details changed</string>
+
+    <string name="event_created">%1$s created the group</string>
+    <string name="event_created_own">You created the group</string>
+    <string name="event_renamed">%1$s renamed the group to %2$s</string>
+    <string name="event_renamed_own">You renamed the group to %1$s</string>
+    <string name="event_icon">%1$s changed the group picture</string>
+    <string name="event_icon_own">You changed the group picture</string>
+    <string name="event_added">%1$s added %2$s</string>
+    <string name="event_added_own">You added %1$s</string>
+    <string name="event_removed">%1$s removed %2$s</string>
+    <string name="event_removed_own">You removed %1$s</string>
+    <string name="event_left">%1$s left</string>
+    <string name="event_role">New role: %1$s</string>
+    <string name="event_timer">%1$s set messages to disappear after %2$s</string>
+    <string name="event_timer_own">You set messages to disappear after %1$s</string>
+    <string name="event_timer_off">%1$s turned off disappearing messages</string>
+    <string name="event_timer_off_own">You turned off disappearing messages</string>
+    <string name="event_screenshot">%1$s took a screenshot</string>
+    <string name="event_screenshot_own">You took a screenshot</string>
+    <string name="event_safety_number">New safety number: %1$s</string>
+
+    <plurals name="days"><item quantity="one">%d day</item><item quantity="other">%d days</item></plurals>
+    <plurals name="hours"><item quantity="one">%d hour</item><item quantity="other">%d hours</item></plurals>
+    <plurals name="minutes"><item quantity="one">%d minute</item><item quantity="other">%d minutes</item></plurals>
+    <plurals name="seconds"><item quantity="one">%d second</item><item quantity="other">%d seconds</item></plurals>
+</resources>

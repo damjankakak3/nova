@@ -7,6 +7,7 @@ import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.PeerIdentity
 import hu.xtn.nova.data.StoredPreKey
 import hu.xtn.nova.data.StoredSession
+import hu.xtn.nova.data.toHex
 import hu.xtn.nova.protocol.client.ViberClient
 import hu.xtn.nova.protocol.crypto.KeyPair
 import hu.xtn.nova.protocol.e2e.IncomingSession
@@ -120,10 +121,7 @@ class KeyExchange(
 
     private suspend fun supplyPreKeys(request: PreKeyStockRequest) {
         val fresh = List(request.count) { PreKey.generate() }
-        keys.addPreKeys(fresh.map { StoredPreKey(it.key.public.toHex(), it.key.private, it.ratchet.private) })
+        keys.addPreKeys(fresh.map(StoredPreKey::of))
         client.send(preKeyStock(request.token, fresh))
     }
 }
-
-@OptIn(ExperimentalStdlibApi::class)
-internal fun ByteArray.toHex(): String = toHexString()

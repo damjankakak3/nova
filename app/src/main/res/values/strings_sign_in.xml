@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sign_in">Phone number</string>
+    <string name="sign_in_hint">Viber on the phone that uses this number now will be signed out.</string>
+    <string name="country">Country</string>
+    <string name="phone_number">Number</string>
+    <string name="next">Next</string>
+    <string name="import_session">Import session file</string>
+    <string name="code">Code</string>
+    <string name="code_by_sms">6-digit code from the text message</string>
+    <string name="code_by_call">Last 4 digits of the number that is calling</string>
+    <string name="code_on_other_device">6-digit code shown by Viber on your other device</string>
+    <string name="viber_pin">Viber PIN</string>
+    <string name="send_sms">Send text message</string>
+    <string name="call_me">Call me</string>
+    <string name="change_number">Change number</string>
+    <string name="number_blocked">Viber does not accept this number.</string>
+    <string name="wrong_number">Wrong number.</string>
+    <string name="wrong_code">Wrong code.</string>
+    <string name="wrong_pin">Wrong PIN.</string>
+    <string name="code_expired">The code has expired.</string>
+    <string name="too_many_attempts">Too many attempts. Try again later.</string>
+    <string name="sign_in_failed">Sign-in failed.</string>
+    <string name="no_connection">No connection.</string>
+</resources>

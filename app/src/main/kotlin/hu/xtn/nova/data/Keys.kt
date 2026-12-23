@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import hu.xtn.nova.protocol.e2e.PreKey
 import kotlinx.coroutines.flow.Flow
 
 /** A pre-key handed to the server. It is deleted once a peer has used it. */
@@ -15,7 +16,12 @@ class StoredPreKey(
     @PrimaryKey val publicKey: String,
     val privateKey: ByteArray,
     val ratchetPrivateKey: ByteArray,
-)
+) {
+    companion object {
+        fun of(preKey: PreKey) =
+            StoredPreKey(preKey.key.public.toHex(), preKey.key.private, preKey.ratchet.private)
+    }
+}
 
 /** The identity key a member's devices share. It changes when they reinstall Viber. */
 @Entity(tableName = "peer_identities")
@@ -74,3 +80,6 @@ interface KeyDao {
     @Upsert
     suspend fun putGroupKey(key: StoredGroupKey)
 }
+
+@OptIn(ExperimentalStdlibApi::class)
+internal fun ByteArray.toHex(): String = toHexString()

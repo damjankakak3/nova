@@ -3,8 +3,11 @@ package hu.xtn.nova
 import android.content.Context
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.account.AccountStore
+import hu.xtn.nova.data.Contact
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.SettingsStore
+import hu.xtn.nova.data.StoredPreKey
+import hu.xtn.nova.protocol.e2e.PreKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,10 +21,15 @@ class AppContainer(private val context: Context) {
     /** Null while nobody is signed in. */
     val session: StateFlow<AccountSession?> = _session.asStateFlow()
 
-    fun signIn(account: Account) {
+    /** Starts using [account]. The [preKeys] are those that were handed out before it was moved here. */
+    suspend fun signIn(account: Account, phone: String = "", preKeys: List<PreKey> = emptyList()) {
         check(_session.value == null) { "already signed in" }
+        val session = AccountSession(context, account, settings)
+        session.database.keys().addPreKeys(preKeys.map(StoredPreKey::of))
+        session.database.contacts().put(listOf(Contact(account.memberId, phone = phone)))
         accounts.save(account)
-        _session.value = open(account)
+        session.start()
+        _session.value = session
     }
 
     /** Forgets the account and everything stored for it on this phone. */
@@ -32,5 +40,5 @@ class AppContainer(private val context: Context) {
         accounts.clear()
     }
 
-    private fun open(account: Account) = AccountSession(context, account, settings)
+    private fun open(account: Account) = AccountSession(context, account, settings).apply { start() }
 }

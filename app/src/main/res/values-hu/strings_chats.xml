@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connecting">Kapcsolódás…</string>
+    <string name="signed_out">Kijelentkezve</string>
+    <string name="sign_in_again">Bejelentkezés</string>
+    <string name="no_chats">Nincs csevegés</string>
+    <string name="new_message">Új üzenet</string>
+    <string name="new_group">Új csoport</string>
+    <string name="archive">Archívum</string>
+    <string name="to_archive">Archiválás</string>
+    <string name="unarchive">Visszahelyezés az archívumból</string>
+    <string name="pin">Kitűzés</string>
+    <string name="unpin">Kitűzés megszüntetése</string>
+    <string name="pinned">Kitűzve</string>
+    <string name="mute">Némítás</string>
+    <string name="unmute">Némítás feloldása</string>
+    <string name="muted">Némítva</string>
+    <string name="mark_read">Megjelölés olvasottként</string>
+    <string name="mark_unread">Megjelölés olvasatlanként</string>
+    <plurals name="delete_chats">
+        <item quantity="one">Törlöd ezt a csevegést?</item>
+        <item quantity="other">Törölsz %d csevegést?</item>
+    </plurals>
+    <string name="typing">gépel…</string>
+    <string name="draft">Piszkozat:</string>
+
+    <string name="status_queued">Várakozik</string>
+    <string name="status_sent">Elküldve</string>
+    <string name="status_delivered">Kézbesítve</string>
+    <string name="status_read">Látta</string>
+    <string name="status_failed">Nem ment el</string>
+
+    <string name="photo">Fénykép</string>
+    <string name="video">Videó</string>
+    <string name="video_note">Videóüzenet</string>
+    <string name="voice_message">Hangüzenet</string>
+    <string name="file">Fájl</string>
+    <string name="gif">GIF</string>
+    <string name="sticker">Matrica</string>
+    <string name="location">Hely</string>
+    <string name="contact">Névjegy</string>
+    <string name="poll">Szavazás</string>
+    <string name="voice_call">Hanghívás</string>
+    <string name="video_call">Videóhívás</string>
+    <string name="deleted_message">Törölt üzenet</string>
+    <string name="unsupported_message">Csak a Viberben látható üzenet</string>
+    <string name="chat_changed">Változás a csevegésben</string>
+
+    <string name="event_created">%1$s létrehozta a csoportot</string>
+    <string name="event_created_own">Létrehoztad a csoportot</string>
+    <string name="event_renamed">%1$s átnevezte a csoportot: %2$s</string>
+    <string name="event_renamed_own">Átnevezted a csoportot: %1$s</string>
+    <string name="event_icon">%1$s megváltoztatta a csoport képét</string>
+    <string name="event_icon_own">Megváltoztattad a csoport képét</string>
+    <string name="event_added">%1$s hozzáadta: %2$s</string>
+    <string name="event_added_own">Hozzáadtad: %1$s</string>
+    <string name="event_removed">%1$s eltávolította: %2$s</string>
+    <string name="event_removed_own">Eltávolítottad: %1$s</string>
+    <string name="event_left">%1$s kilépett</string>
+    <string name="event_role">Új szerepkör: %1$s</string>
+    <string name="event_timer">%1$s beállította, hogy az üzenetek eltűnjenek: %2$s</string>
+    <string name="event_timer_own">Beállítottad, hogy az üzenetek eltűnjenek: %1$s</string>
+    <string name="event_timer_off">%1$s kikapcsolta az eltűnő üzeneteket</string>
+    <string name="event_timer_off_own">Kikapcsoltad az eltűnő üzeneteket</string>
+    <string name="event_screenshot">%1$s képernyőképet készített</string>
+    <string name="event_screenshot_own">Képernyőképet készítettél</string>
+    <string name="event_safety_number">Új biztonsági szám: %1$s</string>
+
+    <plurals name="days"><item quantity="one">%d nap</item><item quantity="other">%d nap</item></plurals>
+    <plurals name="hours"><item quantity="one">%d óra</item><item quantity="other">%d óra</item></plurals>
+    <plurals name="minutes"><item quantity="one">%d perc</item><item quantity="other">%d perc</item></plurals>
+    <plurals name="seconds"><item quantity="one">%d másodperc</item><item quantity="other">%d másodperc</item></plurals>
+</resources>

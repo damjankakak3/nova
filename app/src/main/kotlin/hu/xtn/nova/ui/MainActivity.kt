@@ -12,6 +12,7 @@ import androidx.compose.runtime.key
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.xtn.nova.container
 import hu.xtn.nova.ui.navigation.MainScreen
+import hu.xtn.nova.ui.signin.SignInScreen
 import hu.xtn.nova.ui.theme.NovaTheme
 import hu.xtn.nova.ui.theme.isDark
 
@@ -26,7 +27,10 @@ class MainActivity : ComponentActivity() {
             NovaTheme(settings) {
                 // A different account starts with a fresh navigation state.
                 key(session) {
-                    session?.let { CompositionLocalProvider(LocalSession provides it) { MainScreen() } }
+                    when (val current = session) {
+                        null -> SignInScreen()
+                        else -> CompositionLocalProvider(LocalSession provides current) { MainScreen() }
+                    }
                 }
             }
         }
