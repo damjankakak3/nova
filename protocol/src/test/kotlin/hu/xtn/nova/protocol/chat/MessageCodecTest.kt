@@ -3,6 +3,7 @@ package hu.xtn.nova.protocol.chat
 import hu.xtn.nova.protocol.media.FileKind
 import hu.xtn.nova.protocol.media.MediaKey
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -116,6 +117,41 @@ class MessageCodecTest {
         for (type in listOf(7, 8, 12)) {
             assertEquals(MessageContent.Text("https://example.com/page", link = expected), content(WireContent(type, text = card)))
         }
+    }
+
+    @Test
+    fun `a link with a preview may also look like the message of a bot`() {
+        val info = """{"pa_message_data":{"type":"rich_media","tracking_data":"{}","pa_info":{"name":"","id":"1","uri":""},"rich_media":{"Buttons":[
+            {"Columns":6,"Rows":4,"BgColor":"#fff","ActionType":"open-url","ActionBody":"https://example.com/a","Image":"https://a.example/i.jpg","Silent":true,"OpenURLType":"internal"},
+            {"Columns":6,"Rows":2,"Text":"<font size=12><b>Title</b></font>","ActionBody":"https://example.com/a"},
+            {"Columns":6,"Rows":1,"Text":"<font size=12>example.com</font>","ActionBody":"https://example.com/a"}],
+            "Type":"rich_media","ButtonsGroupColumns":6,"ButtonsGroupRows":7},"alt_text":"https://example.com/a","min_api_version":2}}"""
+        assertEquals(
+            MessageContent.Text("https://example.com/a", link = LinkPreview("https://example.com/a", "Title", "example.com", "https://a.example/i.jpg")),
+            content(WireContent(12, info = info)),
+        )
+    }
+
+    /** How files are described differs between the official apps for Android and iOS and between their versions. */
+    @Test
+    fun `files from every official app are recognized`() {
+        fun read(mediaType: Int, info: String) = content(WireContent(mediaType, info = "{$info,\"_ios_send_origin\":0}", downloadId = "abc", bucket = "b"))
+        val android = read(1, """"aiReplyInfo":{"isGenerationEnabled":false},"fileInfo":{"ContentType":"PIC","Duration":0,"FileExt":"jpg","FileHash":"h","FileName":"a.jpg","FileSize":5,"mediaInfo":{"Height":4,"isSendImageInHd":false,"MediaType":"image","Width":3},"OrigSize":5}""")
+        assertEquals(listOf(3, 4), (android as MessageContent.Photo).run { listOf(width, height) })
+        val iosPhoto = read(1, """"fileInfo":{"FileName":"a","Type":"unknown","mediaInfo":{"ios_origin":"photo","Height":4,"MediaType":"image","Width":3}}""")
+        assertEquals(3, (iosPhoto as MessageContent.Photo).width)
+        val androidVoice = read(10, """"audio_ptt":{"duration":2591,"bars_info":"1,2,99"},"fileInfo":{"ContentType":"FILE","Duration":0,"FileExt":"m4a","FileHash":"h","FileName":"v.m4a","FileSize":5,"OrigSize":5},"pttVersion":3""")
+        assertEquals(2591 to listOf(1, 2, 99), (androidVoice as MessageContent.Voice).run { durationMs.toInt() to waveform })
+        val iosVoice = read(10, """"fileInfo":{"ContentType":"m4a","Type":"unknown","FileSize":5,"FileExt":"m4a","FileName":"v","OrigSize":5},"audio_ptt":{"bars_info":"","duration":2235,"pitch":0},"pttVersion":3""")
+        assertEquals(2235, (iosVoice as MessageContent.Voice).durationMs)
+        val document = read(10, """"fileInfo":{"ContentType":"FILE","Duration":0,"FileExt":"json","FileHash":"h","FileName":"a.json","FileSize":5,"OrigSize":5}""")
+        assertEquals("a.json", (document as MessageContent.Document).file.name)
+        val androidNote = read(3, """"fileInfo":{"ContentType":"FILE","Duration":9497,"FileExt":"vptt","FileName":"n.vptt","FileSize":5,"mediaInfo":{"Height":800,"MediaType":"video","Width":600}},"ivmInfo":{"shape":"circle"}""")
+        assertEquals(9497, (androidNote as MessageContent.VideoNote).durationMs)
+        assertInstanceOf(MessageContent.VideoNote::class.java, read(3, """"fileInfo":{"Type":"unknown","FileSize":5,"FileExt":"vptt","FileName":"n"},"ThumbnailInfo":{"ThumbnailEP":""},"ivmInfo":{"shape":"circle"}"""))
+        val iosVideo = read(3, """"fileInfo":{"Type":"unknown","FileSize":5,"mediaInfo":{"ios_origin":"video","Height":1920,"MediaType":"video","Width":1080},"FileName":"v"}""")
+        assertEquals(1080, (iosVideo as MessageContent.Video).width)
+        assertEquals(MessageContent.Sticker(24306, 24300), content(WireContent(4, objectId = 24306)))
     }
 
     @Test

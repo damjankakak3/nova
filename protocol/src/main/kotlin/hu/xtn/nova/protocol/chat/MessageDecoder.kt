@@ -174,6 +174,7 @@ private class ContentReader(private val wire: WireContent, private val info: Mes
     /** Bots build cards out of cells. What remains of one here is its text and its first link. */
     private fun botMessage(bot: BotMessage): MessageContent {
         val items = bot.card?.items.orEmpty()
+        if (webUrl(bot.alternative) != null && items.any { it.url != null }) return card(items)
         val text = (listOfNotNull(bot.text) + items.flatMap { it.lines }).filter(String::isNotBlank).joinToString("\n").ifEmpty { wire.text }
         val picture = items.firstNotNullOfOrNull { it.picture } ?: webUrl(bot.media) ?: webUrl(bot.thumbnail)
         val url = items.firstNotNullOfOrNull { it.url } ?: picture

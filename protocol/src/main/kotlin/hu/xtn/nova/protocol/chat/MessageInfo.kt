@@ -224,6 +224,8 @@ internal data class BotMessage(
     val media: String? = null,
     val text: String? = null,
     val thumbnail: String? = null,
+    /** Set to the link if this is only the preview of one, as the official apps send it. */
+    @SerialName("alt_text") val alternative: String? = null,
     @SerialName("rich_media") val card: BotCard? = null,
 )
 
