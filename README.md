@@ -6,7 +6,8 @@ A Viber client for Android, written from scratch in Kotlin.
 - Photos, videos, files, voice and video messages, stickers, GIFs, locations, contacts
 - Voice and video calls, one-to-one and in groups
 - Search, chat export, archive, linked devices, safety numbers
-- Its own connection in the background instead of push messages
+- Its own connection in the background instead of push messages, with its state always visible
+- App lock, hidden notification contents, text size and spacing, storage and download settings
 - No ads and no tracking
 
 ## Structure

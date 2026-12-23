@@ -37,6 +37,7 @@ All JSON goes through kotlinx.serialization.
 | `account` | The stored account, sign-in, import |
 | `engine` | Key exchange, receiving, the outbox, receipts |
 | `chat`, `group`, `contact`, `media`, `call` | One service each, used by the interface |
+| `connection` | Network changes, the keep-alive alarm, the connection's state in words |
 | `notification` | Notifications and the background connection |
 | `ui` | Compose screens, one package per screen with its view model |
 
@@ -58,4 +59,8 @@ hold a copy of what the database knows.
 - **A call is a queue of steps.** The user, the server and WebRTC all act on a call at any time. Each action
   becomes a step, and a call works through its steps one after the other, so none of them needs a lock. Ending
   a call is visible at once, and the last step tells the server and frees the microphone and the camera.
+- **Staying connected.** A foreground service holds the connection. A new network or the app coming to the front
+  tries again at once, and an alarm every nine minutes wakes a phone that dozes. The state, the server, the
+  delay and the last error are shown under Settings, Connection.
+- **Media requests have sorted parameters.** The media server answers HTTP 425 to any other order.
 - **One account per installation.**
