@@ -9,8 +9,8 @@ import hu.xtn.nova.protocol.wire.Frame
 import hu.xtn.nova.protocol.wire.frame
 import hu.xtn.nova.protocol.wire.requireSendable
 
-/** Group messages are bound to the sender's connection by its client id. */
-private fun nonce(clientId: Long, iv: Long) = (clientId shl 32) or iv
+/** What is encrypted with a group's key is bound to the sender's connection by its client id. */
+internal fun nonce(clientId: Long, iv: Long) = (clientId shl 32) or iv
 
 /** An encrypted group message. [key] must be stored before the frame is sent. */
 class OutgoingGroupMessage(val frame: Frame, val key: GroupKey) {
