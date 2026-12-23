@@ -5,8 +5,9 @@ import hu.xtn.nova.protocol.media.FileKind
 /** Makes sense of a received message. Clients of every age are around, so nothing here may fail. */
 fun decodeMessage(wire: WireContent): ChatAction {
     val info = MessageInfo.decode(wire.info)
-    val mentions = (info.memberMentions.orEmpty() + info.everyoneMentions.orEmpty()).mapNotNull { it.toMention(wire.text) }
-    if (info.edit != null) return ChatAction.Edit(info.edit.token, wire.text, mentions)
+    val ranges = info.memberMentions.orEmpty() + info.everyoneMentions.orEmpty()
+    val (text, mentions) = Shortcodes.replace(wire.text, ranges.mapNotNull { it.toMention(wire.text) })
+    if (info.edit != null) return ChatAction.Edit(info.edit.token, text, mentions)
     if (info.reaction != null && info.quote != null) {
         val reaction = info.reaction
         return ChatAction.React(info.quote.token, ReactionCode.emoji(reaction.code ?: reaction.oldestCode, reaction.emoji))
@@ -14,7 +15,7 @@ fun decodeMessage(wire: WireContent): ChatAction {
     if (info.poll?.type == PollInfo.OPTION) return ChatAction.PollOptionPosted(info.poll.quizText ?: wire.text)
 
     val message = ChatAction.NewMessage(
-        content = ContentReader(wire, info, mentions).read(),
+        content = ContentReader(wire.copy(text = text), info, mentions).read(),
         quote = info.quote?.toQuote(),
         isForwarded = info.forward?.label?.let { it.isEnabled && it.wasReceived } == true,
     )
@@ -32,7 +33,7 @@ private fun TextRange.toMention(text: String): Mention? {
 
 private fun QuotedMessage.toQuote(): Quote {
     val content = when (mediaType) {
-        MediaType.TEXT -> MessageContent.Text(text)
+        MediaType.TEXT -> MessageContent.Text(Shortcodes.replace(text))
         // The text of anything else is only a description, or JSON.
         MediaType.PHOTO -> MessageContent.Photo(RemoteFile())
         MediaType.OLD_VOICE -> MessageContent.Voice(RemoteFile())

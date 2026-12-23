@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -110,9 +111,11 @@ private fun CallRow(call: PastCall, onClick: () -> Unit) = Row(
             Text(formatListTime(LocalContext.current, call.message.sentAt) + duration, style = MaterialTheme.typography.bodyMedium, color = color)
         }
     }
-    Icon(
-        if (call.content.isVideo) Icons.Outlined.Videocam else Icons.Outlined.Call,
-        stringResource(if (call.content.isVideo) R.string.video_call else R.string.voice_call),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    val context = LocalContext.current
+    IconButton({ CallActivity.dial(context, call.summary.chat.id, call.content.isVideo) }) {
+        Icon(
+            if (call.content.isVideo) Icons.Outlined.Videocam else Icons.Outlined.Call,
+            stringResource(if (call.content.isVideo) R.string.video_call else R.string.voice_call),
+        )
+    }
 }

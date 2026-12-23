@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calling">Hívás</string>
+    <string name="reconnecting">Újrakapcsolódás</string>
+    <string name="call_ended">Hívás vége</string>
+    <string name="call_failed">Sikertelen hívás</string>
+    <string name="declined">Elutasítva</string>
+    <string name="busy">Foglalt</string>
+    <string name="unreachable">Nem érhető el</string>
+    <string name="on_another_device">Másik eszközön fogadva</string>
+    <string name="on_hold">Tartásban</string>
+    <string name="minimize">Kis méret</string>
+    <string name="decline">Elutasítás</string>
+    <string name="answer">Fogadás</string>
+    <string name="voice_only">Csak hang</string>
+    <string name="camera">Kamera</string>
+    <string name="flip_camera">Kamera váltása</string>
+    <string name="microphone">Mikrofon</string>
+    <string name="hang_up">Bontás</string>
+    <string name="earpiece">Telefon</string>
+    <string name="speaker">Kihangosító</string>
+    <string name="headset">Headset</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="back_to_call">Vissza a híváshoz</string>
+    <string name="group_call">Csoportos hívás</string>
+    <string name="microphone_needed">A híváshoz kell a mikrofon</string>
+</resources>

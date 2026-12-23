@@ -84,6 +84,8 @@ import hu.xtn.nova.media.ViberPhoto
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.remoteFile
 import hu.xtn.nova.ui.LocalSession
+import hu.xtn.nova.ui.calls.CallButtons
+import hu.xtn.nova.ui.calls.RunningCallBar
 import hu.xtn.nova.ui.chats.ChatPicker
 import hu.xtn.nova.ui.components.Avatar
 import hu.xtn.nova.ui.components.BackButton
@@ -193,8 +195,10 @@ private fun ConversationScreen(route: ConversationRoute, navController: NavContr
 
     Scaffold(
         topBar = {
-            if (state.selected.isEmpty()) ConversationBar(state.partner, viewModel, navController)
-            else SelectionBar(state.selection, viewModel, onForward = { overlay = Overlay.Forward(it) }, onDelete = { overlay = Overlay.Delete(it) })
+            if (state.selected.isEmpty()) Column {
+                ConversationBar(state.partner, viewModel, navController)
+                RunningCallBar(route.chatId)
+            } else SelectionBar(state.selection, viewModel, onForward = { overlay = Overlay.Forward(it) }, onDelete = { overlay = Overlay.Delete(it) })
         },
         bottomBar = { BottomArea(state, settings.sendsWithEnter, viewModel) { overlay = Overlay.Attach } },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -412,6 +416,7 @@ private fun ConversationBar(partner: Partner?, viewModel: ConversationViewModel,
                 }
             }
         },
+        actions = { if (partner?.isReachable == true) CallButtons(partner.chat.id) },
     )
 }
 

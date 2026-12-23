@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -20,14 +21,14 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import hu.xtn.nova.media.Thumbnails.use
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 class VideoSize(val width: Int, val height: Int, val durationMs: Long)
 
@@ -80,7 +81,7 @@ class VideoCompressor(private val context: Context) {
             })
             .build()
         transformer.start(composition, target.path)
-        continuation.invokeOnCancellation { context.mainExecutor.execute(transformer::cancel) }
+        continuation.invokeOnCancellation { ContextCompat.getMainExecutor(context).execute(transformer::cancel) }
     }
 
     private companion object {

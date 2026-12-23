@@ -59,6 +59,7 @@ import java.io.IOException
 private const val LONGEST_SECONDS = 60
 
 /** Records a short round video and sends it. The camera permissions have been granted before this opens. */
+@SuppressLint("MissingPermission") // the attachment sheet asks for the camera and the microphone
 @Composable
 fun VideoNoteScreen(chatId: Long, onClose: () -> Unit) {
     val context = LocalContext.current
@@ -77,7 +78,6 @@ fun VideoNoteScreen(chatId: Long, onClose: () -> Unit) {
     val name = remember { session.files.newName("mp4") }
     var isWanted by remember { mutableStateOf(false) }
 
-    @SuppressLint("MissingPermission")
     fun start() {
         val output = FileOutputOptions.Builder(session.files[name]).build()
         recording = controller.startRecording(output, AudioConfig.create(true), ContextCompat.getMainExecutor(context)) { event ->

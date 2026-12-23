@@ -72,6 +72,7 @@ import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.MessageType
 import hu.xtn.nova.media.ViberPhoto
 import hu.xtn.nova.ui.LocalSession
+import hu.xtn.nova.ui.calls.CallButtons
 import hu.xtn.nova.ui.components.Avatar
 import hu.xtn.nova.ui.components.BackButton
 import hu.xtn.nova.ui.components.ChoiceRow
@@ -116,7 +117,13 @@ private fun ChatInfoScreen(chatId: Long, navController: NavController) {
     var dialog by remember { mutableStateOf<Dialog?>(null) }
 
     Scaffold(
-        topBar = { TopAppBar(title = {}, navigationIcon = { BackButton(navController::popBackStack) }) },
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = { BackButton(navController::popBackStack) },
+                actions = { if (state?.chat?.isMember == true && state?.contact?.isBlocked != true) CallButtons(chatId) },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         val info = state ?: return@Scaffold

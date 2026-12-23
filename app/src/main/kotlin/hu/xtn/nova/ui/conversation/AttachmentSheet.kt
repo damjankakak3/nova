@@ -228,7 +228,7 @@ private fun Context.readContact(uri: Uri): MessageContent.SharedContact? =
         if (it.moveToFirst()) MessageContent.SharedContact(it.getString(0).orEmpty(), it.getString(1) ?: it.getString(2).orEmpty()) else null
     }
 
-@SuppressLint("MissingPermission") // asked for right before
+@SuppressLint("MissingPermission", "InlinedApi") // asked for right before; older phones just lack the fused provider
 private suspend fun Context.currentLocation(): Location? {
     val manager = getSystemService(LocationManager::class.java)
     val providers = manager.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER }

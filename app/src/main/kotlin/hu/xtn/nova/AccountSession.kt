@@ -3,6 +3,7 @@ package hu.xtn.nova
 import android.content.Context
 import android.util.Log
 import hu.xtn.nova.account.Account
+import hu.xtn.nova.call.CallService
 import hu.xtn.nova.chat.ChatService
 import hu.xtn.nova.contact.AddressBook
 import hu.xtn.nova.contact.ContactService
@@ -37,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
@@ -59,6 +61,7 @@ class AccountSession(context: Context, val account: Account, private val setting
     val presence = PresenceService(account, client, contacts, settings, scope)
     val inbox = Inbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore)
     val devices = DeviceService(account, client)
+    val calls = CallService(context, account, client, database, contacts, groups, messageStore, scope)
     private val outbox = Outbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore, scope)
 
     val files = MediaFiles(context)
@@ -81,9 +84,10 @@ class AccountSession(context: Context, val account: Account, private val setting
         groups.register()
         inbox.register()
         devices.register()
+        calls.register()
         outbox.start()
         media.start(inbox.arrivals)
-        notifications.start(inbox.arrivals)
+        notifications.start(merge(inbox.arrivals, calls.missed))
         MessageTimers(account, client, database, contacts, messageStore, files, scope).start()
         ReadReceipts(account, client, database, settings, scope).start()
         scope.launch { client.state.collectLatest { if (it is ConnectionState.Online) catchUp() } }
@@ -93,6 +97,7 @@ class AccountSession(context: Context, val account: Account, private val setting
     private suspend fun catchUp() {
         runCatchingNetwork { groups.recover() }
         contacts.refreshSelf()
+        calls.refreshRunning()
         runCatchingNetwork { contacts.syncAddressBook() }
         files.deleteUnused(database)
         database.receivedTokens().prune(before = System.currentTimeMillis() - TOKEN_MEMORY_MS)

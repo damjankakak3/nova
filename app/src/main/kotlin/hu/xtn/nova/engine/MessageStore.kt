@@ -52,6 +52,9 @@ class MessageStore(database: NovaDatabase) {
         else messages.putReaction(Reaction(chatId, token, memberId, emoji, origin.sentAt))
     }
 
+    /** Returns null if the call has been stored already. */
+    suspend fun addCall(chat: Chat, call: MessageContent.Call, origin: Origin): Message? = insert(chat, origin, call)
+
     suspend fun addEvent(chat: Chat, event: MessageContent.Event, origin: Origin) = insert(chat, origin, event)
 
     /** Replaces a message that was deleted for everyone with a placeholder. */

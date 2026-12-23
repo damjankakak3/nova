@@ -57,6 +57,6 @@ class ConnectionService : Service() {
 /** Reconnects after the phone was restarted or the app was updated. The application object does the work. */
 class StartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        context.container
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) context.container
     }
 }

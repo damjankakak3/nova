@@ -32,6 +32,11 @@ android {
         }
     }
 
+    lint {
+        disable += "ProduceStateDoesNotAssignValue" // reports every use, also those that do assign
+        disable += "GradleDependency"
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true

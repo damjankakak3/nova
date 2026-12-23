@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ChatBubble
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -36,7 +38,9 @@ import hu.xtn.nova.R
 import hu.xtn.nova.ui.AppIntent
 import hu.xtn.nova.ui.AppIntentHandler
 import hu.xtn.nova.ui.AskForPermissions
+import hu.xtn.nova.ui.LocalSession
 import hu.xtn.nova.ui.NovaUriHandler
+import hu.xtn.nova.ui.calls.CurrentCallBar
 import hu.xtn.nova.ui.calls.callsScreen
 import hu.xtn.nova.ui.chats.chatsScreens
 import hu.xtn.nova.ui.conversation.conversationScreens
@@ -71,10 +75,13 @@ private fun Screens(navController: NavHostController) {
     val currentTab = Tabs.firstOrNull { destination?.hasRoute(it.route::class) == true }
     Surface(color = MaterialTheme.colorScheme.background) {
         Column {
+            val call by LocalSession.current.calls.current.collectAsStateWithLifecycle()
+            call?.let { CurrentCallBar(it) }
             NavHost(
                 navController,
                 startDestination = ChatsRoute,
                 modifier = Modifier.weight(1f)
+                    .then(if (call != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)
                     .then(if (currentTab != null) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
                 enterTransition = { fadeIn(tween(150)) },
                 exitTransition = { fadeOut(tween(100)) },

@@ -87,4 +87,12 @@ class MessageCodecTest {
         assertEquals(7000, (voice.content as MessageContent.Voice).durationMs)
         assertEquals(FileKind.SPEEX_VOICE, (voice.content as MessageContent.Voice).file.kind)
     }
+
+    @Test
+    fun `words in brackets become emoji and mentions stay in place`() {
+        val (text, mentions) = Shortcodes.replace("(smiley) @Anna (heart) (not one)", listOf(Mention(9, 14, "a")))
+        assertEquals("\uD83D\uDE03 @Anna", text.substring(0, 8))
+        assertTrue(text.endsWith("(not one)"))
+        assertEquals("@Anna", mentions.single().run { text.substring(start, end) })
+    }
 }

@@ -19,7 +19,6 @@ data class Settings(
     val useWallpaperColors: Boolean = false,
     val sendsReadReceipts: Boolean = true,
     val sendsTyping: Boolean = true,
-    val sharesOnlineStatus: Boolean = true,
     val autoDownload: AutoDownload = AutoDownload.WIFI,
     val showsMessagePreviews: Boolean = true,
     /** Keeps a connection open in the background. Without it messages arrive only while the app is open. */
