@@ -17,13 +17,14 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.takeWhile
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.transformWhile
 
 enum class SoundOutput { EARPIECE, SPEAKER, WIRED, BLUETOOTH }
 
@@ -45,11 +46,17 @@ class CallAudio(private val context: Context) : CallSound {
     /** Returns when the call is over. */
     suspend fun accompany(call: Call) {
         val phases = call.state.map { it.phase }.distinctUntilChanged()
-        if (call.isIncoming) phases.takeWhile { it == CallPhase.RINGING }.collectLatest { ring() }
+        if (call.isIncoming) phases.until { it != CallPhase.RINGING }.collectLatest { if (it == CallPhase.RINGING) ring() }
         if (call.state.value.phase == CallPhase.ENDED) return
         takeOver(if (call.isVideo) SoundOutput.SPEAKER else SoundOutput.EARPIECE) {
-            phases.takeWhile { it != CallPhase.ENDED }.collectLatest { if (it == CallPhase.CALLING) playRingback() }
+            phases.until { it == CallPhase.ENDED }.collectLatest { if (it == CallPhase.CALLING) playRingback() }
         }
+    }
+
+    /** Includes the last phase, so that what went on before it is cancelled. */
+    private fun Flow<CallPhase>.until(isLast: (CallPhase) -> Boolean) = transformWhile {
+        emit(it)
+        !isLast(it)
     }
 
     private suspend fun ring() {

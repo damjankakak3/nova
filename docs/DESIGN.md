@@ -55,4 +55,7 @@ hold a copy of what the database knows.
 - **One handler per message type, run in order.** Work that waits for the server is launched separately.
 - **Secrets.** The account's keys are encrypted with an Android Keystore key. The database lives in the app's
   private storage and is excluded from backups.
+- **A call is a queue of steps.** The user, the server and WebRTC all act on a call at any time. Each action
+  becomes a step, and a call works through its steps one after the other, so none of them needs a lock. Ending
+  a call is visible at once, and the last step tells the server and frees the microphone and the camera.
 - **One account per installation.**

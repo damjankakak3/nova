@@ -217,7 +217,7 @@ abstract class Call(
             } finally {
                 media?.close()
                 media = null
-                steps.close()
+                steps.cancel() // whatever is left has nothing to act on
             }
         }
     }
