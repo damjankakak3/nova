@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
@@ -22,6 +24,7 @@ import kotlinx.serialization.json.Json
     entities = [
         Chat::class, Message::class, Reaction::class, Contact::class, GroupMember::class, OutboxEntry::class,
         StoredPreKey::class, PeerIdentity::class, StoredSession::class, StoredGroupKey::class, Counter::class,
+        ReceivedToken::class,
     ],
 )
 @TypeConverters(JsonConverters::class)
@@ -32,6 +35,7 @@ abstract class NovaDatabase : RoomDatabase() {
     abstract fun outbox(): OutboxDao
     abstract fun keys(): KeyDao
     abstract fun counters(): CounterDao
+    abstract fun receivedTokens(): ReceivedTokenDao
 
     companion object {
         private const val FILE = "nova.db"
@@ -59,6 +63,23 @@ interface CounterDao {
 
     @Transaction
     suspend fun increment(name: String): Long = ((get(name) ?: 0) + 1).also { put(Counter(name, it)) }
+}
+
+/**
+ * An incoming message that has been dealt with. The server repeats a message until it is acknowledged, and
+ * a repeated one must neither be decrypted again nor bring back what was deleted in the meantime.
+ */
+@Entity(tableName = "received_tokens")
+class ReceivedToken(@PrimaryKey val token: Long, val receivedAt: Long)
+
+@Dao
+interface ReceivedTokenDao {
+    /** Returns -1 when the token is known. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun add(token: ReceivedToken): Long
+
+    @Query("DELETE FROM received_tokens WHERE receivedAt < :before")
+    suspend fun prune(before: Long)
 }
 
 class JsonConverters {

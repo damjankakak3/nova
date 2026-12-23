@@ -27,6 +27,8 @@ data class Chat(
     val lastActivityAt: Long = 0,
     /** Messages up to this token have been read on one of this account's devices. */
     val readToken: Long = 0,
+    /** The part of [readToken] the server has been told about. */
+    val reportedReadToken: Long = 0,
     val isMarkedUnread: Boolean = false,
     val pinnedAt: Long? = null,
     /** [Long.MAX_VALUE] mutes until it is turned off. */
@@ -111,6 +113,13 @@ interface ChatDao {
 
     @Query("UPDATE chats SET readToken = MAX(readToken, :token), isMarkedUnread = 0 WHERE id = :id")
     suspend fun markRead(id: Long, token: Long)
+
+    /** Chats that were read here without the server knowing yet. */
+    @Query("SELECT * FROM chats WHERE readToken > reportedReadToken")
+    fun observeUnreportedReads(): Flow<List<Chat>>
+
+    @Query("UPDATE chats SET reportedReadToken = MAX(reportedReadToken, :token) WHERE id = :id")
+    suspend fun setReadReported(id: Long, token: Long)
 
     @Query("UPDATE chats SET isMarkedUnread = 1 WHERE id = :id")
     suspend fun markUnread(id: Long)

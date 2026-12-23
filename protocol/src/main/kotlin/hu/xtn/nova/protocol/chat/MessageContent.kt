@@ -96,7 +96,9 @@ data class RemoteFile(
     val key: MediaKey? = null,
     val name: String = "",
     val size: Long = 0,
-)
+) {
+    val isUploaded: Boolean get() = objectId != 0L || downloadId.isNotEmpty()
+}
 
 /** A member mentioned at [start] until [end] of a text. [memberId] is empty when everyone is meant. */
 @Serializable
