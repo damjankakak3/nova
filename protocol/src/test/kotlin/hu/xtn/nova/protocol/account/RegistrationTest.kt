@@ -1,13 +1,16 @@
 package hu.xtn.nova.protocol.account
 
+import java.net.URLDecoder
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import okhttp3.FormBody
+import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -17,10 +20,15 @@ import org.junit.jupiter.api.assertThrows
 class RegistrationTest {
     private val requests = mutableListOf<Pair<String, String>>()
     private val answers = ArrayDeque<String>()
+    private val headers = mutableListOf<Headers>()
+    private val types = mutableListOf<String>()
 
     private val http = OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
-        requests += request.url.queryParameter("function")!! to (request.body as FormBody).value(0)
+        val body = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+        headers += request.headers
+        types += request.body!!.contentType().toString()
+        requests += request.url.queryParameter("function")!! to URLDecoder.decode(body.removePrefix("XMLDOC="), "UTF-8")
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("")
             .body(answers.removeFirst().toResponseBody()).build()
     }.build()
@@ -39,7 +47,12 @@ class RegistrationTest {
         assertEquals(CodeChannel.SMS, registration.channel)
         assertEquals("+36201234567", registration.phone.international)
         assertTrue("<PhoneNumber>201234567</PhoneNumber>" in requests[0].second)
-        assertTrue("<DeviceManuf>A &amp; B</DeviceManuf>" in requests[0].second)
+        assertTrue("<DeviceManuf>a &amp; b</DeviceManuf>" in requests[0].second)
+        assertFalse("SixDigitsCode" in requests[0].second)
+        assertEquals("android", headers[0]["x-client-type"])
+        assertEquals("Android_15", headers[0]["x-client-os"])
+        assertEquals("36", headers[0]["x-client-phone-cc"])
+        assertEquals("application/x-www-form-urlencoded", types[0])
 
         answer("1", "<DeviceKey>${"ab".repeat(32)}</DeviceKey><MID>member</MID>")
         val credentials = registration.confirm("123456")
@@ -58,6 +71,28 @@ class RegistrationTest {
         answer("1")
         registration.sendAgain(CodeChannel.MISSED_CALL)
         assertEquals(listOf("RegisterUser", "FlashCall", "ReFlashCall"), requests.map { it.first })
+    }
+
+    @Test
+    fun `takes the code from another device`() = runTest {
+        answer("136")
+        assertNull(registration.begin())
+        assertEquals(CodeChannel.OTHER_DEVICE, registration.channel)
+        answer("1", "<DeviceKey>${"ab".repeat(32)}</DeviceKey><MID>member</MID>")
+        registration.confirm("123456")
+        assertTrue("<ActivationType>8</ActivationType>" in requests[1].second)
+    }
+
+    @Test
+    fun `calls after too many texts`() = runTest {
+        answer("132")
+        answer("1")
+        assertNull(registration.begin())
+        assertEquals(CodeChannel.MISSED_CALL, registration.channel)
+        assertTrue("<Flow>2</Flow>" in requests[1].second)
+        answer("1", "<DeviceKey>${"ab".repeat(32)}</DeviceKey><MID>member</MID>")
+        registration.confirm("1234")
+        assertTrue("<Route>3</Route>" in requests[2].second)
     }
 
     @Test

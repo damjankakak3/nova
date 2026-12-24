@@ -82,7 +82,7 @@ class ViberConnection private constructor(
             }
         }
 
-        private fun logIn(
+        private suspend fun logIn(
             socket: Socket,
             credentials: DeviceCredentials,
             profile: DeviceProfile,
@@ -107,7 +107,9 @@ class ViberConnection private constructor(
             val reply = LoginReply.read(envelope.frame.expect(LoginReply.TYPE))
             if (reply.status != 0) throw LoginRejected(LoginRejected.Reason.of(reply.status))
             if (reply.clientId == 0L || reply.clientId != envelope.clientId) throw MalformedMessage("client id mismatch")
-            return ViberConnection(socket, input, cipher, reply.clientId, reply.keepAliveSeconds)
+            return ViberConnection(socket, input, cipher, reply.clientId, reply.keepAliveSeconds).apply {
+                if (reply.wantsIdentityKey) send(identityKey(profile.identityKey))
+            }
         }
 
         private fun plain(frame: Frame, counter: Long): ByteArray {

@@ -68,12 +68,12 @@ class SignInViewModel(private val container: AppContainer, country: Country) : V
         if (state.value.canContinue && !request.needsPin) confirm()
     }
 
-    fun requestCode(byCall: Boolean = false) {
+    fun requestCode() {
         val phone = state.value.run { country.parse(phone) } ?: return
         val device = PhoneModel(Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Locale.getDefault().language)
         run {
             val started = Registration(http, phone, device)
-            val credentials = started.begin(byCall)
+            val credentials = started.begin()
             registration = started
             if (credentials != null) signIn(credentials) else expectCode(started)
         }

@@ -40,19 +40,44 @@ class LoginRejected(val reason: Reason) : IOException("login rejected: $reason")
     }
 }
 
-internal class LoginReply(val clientId: Long, val keepAliveSeconds: Int, val status: Int) {
+internal class LoginReply(val clientId: Long, val keepAliveSeconds: Int, val status: Int, private val extraFlags: Long = 0) {
+    /** Set for a newly registered device, whose encryption identity the server does not know yet. */
+    val wantsIdentityKey: Boolean get() = extraFlags and 0x100L != 0L
+
     companion object {
         const val TYPE = 2
 
-        fun read(body: ByteArray) = with(ByteReader(body)) { LoginReply(u32(), u16(), u16()) }
+        fun read(body: ByteArray) = with(ByteReader(body)) {
+            val clientId = u32()
+            val keepAliveSeconds = u16()
+            val status = u16()
+            LoginReply(clientId, keepAliveSeconds, status, if (hasMore) extraFlags() else 0)
+        }
+
+        /** Skips what Nova does not use up to the flags; an older, shorter reply simply has none. */
+        private fun ByteReader.extraFlags(): Long = try {
+            u16() // encoding
+            bytes()
+            u8()
+            u8()
+            repeat(9) { bytes() } // new number, encrypted numbers and media addresses
+            u16()
+            u32()
+        } catch (_: MalformedMessage) {
+            0
+        }
     }
 }
+
+/** Tells the server the public half of this device's encryption identity. */
+internal fun identityKey(publicKey: ByteArray): Frame = frame(308) { raw(publicKey) }
 
 internal object Login {
     const val CHALLENGE = 0x5a
     const val CHALLENGE_ACCEPTED = 0x5c
 
-    private const val FLAGS = 0x0a
+    /** Background connection; 0x08 would say that this is an emulator. */
+    private const val FLAGS = 0x02
     private const val ANDROID = 4
     const val KEEP_ALIVE_MS = 5000
 
