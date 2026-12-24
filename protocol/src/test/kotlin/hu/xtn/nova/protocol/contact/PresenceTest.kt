@@ -16,5 +16,6 @@ class PresenceTest {
         val reply = PresenceReply.read(body)
         assertEquals(7, reply.sequence)
         assertEquals(listOf(1_798_064_802_000, 1_798_064_802_085, null), reply.people.map { it.lastOnlineMs })
+        assertEquals(listOf(false, false, true), reply.people.map { it.isHidden })
     }
 }

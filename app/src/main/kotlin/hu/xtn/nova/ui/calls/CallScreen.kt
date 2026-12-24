@@ -8,14 +8,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -81,6 +80,7 @@ import hu.xtn.nova.ui.components.formatDuration
 import hu.xtn.nova.ui.people.PersonRow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
+import org.webrtc.VideoTrack
 
 @Composable
 fun CallScreen(call: Call, isSmall: Boolean, onAnswer: (withVideo: Boolean) -> Unit, onCamera: (isOn: Boolean) -> Unit, onLeave: () -> Unit) {
@@ -93,6 +93,7 @@ fun CallScreen(call: Call, isSmall: Boolean, onAnswer: (withVideo: Boolean) -> U
     val isGrid = call.isGroup && state.phase in setOf(CallPhase.CONNECTED, CallPhase.RECONNECTING) && !isSmall
     var showsControls by remember { mutableStateOf(true) }
     val hidesControls = video != null && state.phase == CallPhase.CONNECTED
+    var isSwapped by remember { mutableStateOf(false) }
     LaunchedEffect(showsControls, hidesControls) {
         if (hidesControls && showsControls) {
             delay(5_000)
@@ -107,23 +108,21 @@ fun CallScreen(call: Call, isSmall: Boolean, onAnswer: (withVideo: Boolean) -> U
     ) {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             val egl = call.eglContext
-            val camera = state.camera
+            // The first one fills the screen, the second one is small.
+            val pictures = listOfNotNull(video?.let { Picture(it, isMirrored = false) }, state.camera?.let { Picture(it.track, it.isFront) })
+                .let { if (isSwapped && !isSmall) it.reversed() else it }
             when {
                 isGrid -> PeopleGrid(call, state)
-                video != null && egl != null -> Video(video, egl, Modifier.fillMaxSize())
-                camera != null && egl != null -> Video(camera.track, egl, Modifier.fillMaxSize(), isMirrored = camera.isFront)
+                pictures.isNotEmpty() && egl != null -> Video(pictures.first().track, egl, Modifier.fillMaxSize(), pictures.first().isMirrored)
                 else -> Avatar(title, summary?.photo, Modifier.align(Alignment.Center), size = if (isSmall) 64.dp else 144.dp, isGroup = call.isGroup)
             }
             if (isSmall) return@CompositionLocalProvider
-            if (video != null && camera != null && egl != null && !isGrid) {
-                Video(
-                    camera.track, egl,
-                    Modifier.safeDrawingPadding().padding(top = 72.dp, end = 16.dp).align(Alignment.TopEnd)
-                        .width(104.dp).aspectRatio(9f / 14f).clip(RoundedCornerShape(14.dp)),
-                    isMirrored = camera.isFront,
-                )
+            val isBare = hidesControls && !showsControls
+            if (pictures.size > 1 && egl != null && !isGrid) {
+                val margins = if (isBare) PaddingValues(16.dp) else PaddingValues(start = 16.dp, top = 84.dp, end = 16.dp, bottom = 124.dp)
+                CornerVideo(margins, onClick = { isSwapped = !isSwapped }) { Video(pictures[1].track, egl, it, pictures[1].isMirrored) }
             }
-            if (showsControls || !hidesControls) {
+            if (!isBare) {
                 val quality = state.quality.takeIf { state.phase == CallPhase.CONNECTED }
                 TopLine(title, statusOf(state), quality, onLeave) { if (call is GroupCall && state.phase == CallPhase.CONNECTED) InviteButton(call, state) }
                 Box(
@@ -140,6 +139,8 @@ fun CallScreen(call: Call, isSmall: Boolean, onAnswer: (withVideo: Boolean) -> U
         }
     }
 }
+
+private class Picture(val track: VideoTrack, val isMirrored: Boolean)
 
 @Composable
 private fun TopLine(title: String, status: String, quality: CallQuality?, onLeave: () -> Unit, action: @Composable () -> Unit) = Box(

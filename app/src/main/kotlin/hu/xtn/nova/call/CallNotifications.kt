@@ -56,13 +56,17 @@ object CallNotifications {
         } else {
             NotificationCompat.CallStyle.forOngoingCall(person, end)
         }
-        return NotificationCompat.Builder(context, Notifications.CALLS)
+        // An urgent notification would stay on top of the screen for as long as the call lasts.
+        val builder = if (isRinging) {
+            NotificationCompat.Builder(context, Notifications.CALLS).setFullScreenIntent(open, true).setPriority(NotificationCompat.PRIORITY_MAX)
+        } else {
+            NotificationCompat.Builder(context, Notifications.ONGOING_CALLS).setPriority(NotificationCompat.PRIORITY_LOW)
+        }
+        return builder
             .setSmallIcon(R.drawable.ic_notification)
             .setStyle(style.setIsVideo(call.isVideo))
             .setContentIntent(open)
-            .setFullScreenIntent(open, isRinging)
             .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setOngoing(true)
             .setUsesChronometer(connectedAt != null).setShowWhen(connectedAt != null).setWhen(connectedAt ?: 0)
             .build()

@@ -6,13 +6,14 @@ import androidx.compose.ui.res.stringResource
 import hu.xtn.nova.R
 import hu.xtn.nova.protocol.contact.Presence
 
-/** Null if nothing is known, which is also how it is for people who hide it. */
+/** Null while nothing is known. */
 @Composable
 fun presenceText(presence: Presence?): String? {
     val lastOnline = presence?.lastOnlineMs
     return when {
         presence?.isOnline == true -> stringResource(R.string.online)
         lastOnline != null -> stringResource(R.string.last_online, formatListTime(LocalContext.current, lastOnline))
+        presence?.isHidden == true -> stringResource(R.string.online_status_off)
         else -> null
     }
 }

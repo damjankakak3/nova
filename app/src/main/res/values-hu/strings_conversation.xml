@@ -31,6 +31,7 @@
     <string name="unread_messages">Olvasatlan üzenetek</string>
     <string name="newest_messages">Legújabb üzenetek</string>
     <string name="online">elérhető</string>
+    <string name="online_status_off">online állapot kikapcsolva</string>
     <string name="last_online">utoljára elérhető: %s</string>
     <string name="unblock">Letiltás feloldása</string>
     <string name="not_a_member">Már nem vagy tagja a csoportnak</string>

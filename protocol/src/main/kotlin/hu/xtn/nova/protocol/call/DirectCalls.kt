@@ -170,7 +170,12 @@ class IceServersReply(val token: Long, val status: CallStatus, val iceServers: L
     }
 }
 
-/** Ends, leaves, cancels or declines a call of either kind. [clientId] is the peer's device, or 0 in a group call. */
+/** Confirms [hangUp], which needs no reaction. */
+object HangUpReply {
+    const val TYPE = 72
+}
+
+/** Ends, leaves, cancels or declines a call of either kind. Answered by [HangUpReply]. [clientId] is the peer's device, or 0 in a group call. */
 fun hangUp(sequence: Long, udid: ByteArray, token: Long, reason: HangUpReason, clientId: Int = 0): Frame = frame(71) {
     raw(udid)
     i32(clientId)

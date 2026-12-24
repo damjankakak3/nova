@@ -178,6 +178,7 @@ class Notifications(
         const val MESSAGES = "messages"
         const val CONNECTION = "connection"
         const val CALLS = "calls"
+        const val ONGOING_CALLS = "ongoing_calls"
 
         private const val MESSAGE_TAG = "messages"
         private const val SUMMARY_ID = 1
@@ -194,6 +195,7 @@ class Notifications(
                     channel(MESSAGES, R.string.messages, NotificationManagerCompat.IMPORTANCE_HIGH).build(),
                     // Calls ring by themselves, as the sound has to repeat.
                     channel(CALLS, R.string.tab_calls, NotificationManagerCompat.IMPORTANCE_HIGH).setSound(null, null).build(),
+                    channel(ONGOING_CALLS, R.string.ongoing_calls, NotificationManagerCompat.IMPORTANCE_LOW).setShowBadge(false).build(),
                     channel(CONNECTION, R.string.background_connection, NotificationManagerCompat.IMPORTANCE_MIN).setShowBadge(false).build(),
                 ),
             )

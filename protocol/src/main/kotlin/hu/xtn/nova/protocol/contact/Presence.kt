@@ -4,10 +4,12 @@ import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
 import hu.xtn.nova.protocol.wire.frame
 
-/** [lastOnlineMs] is null if the person hides it. */
-class Presence(val memberId: String, val isOnline: Boolean, val lastOnlineMs: Long?)
+class Presence(val memberId: String, val isOnline: Boolean, val lastOnlineMs: Long?) {
+    /** Whether the person has turned the online status off. */
+    val isHidden: Boolean get() = !isOnline && lastOnlineMs == null
+}
 
-/** Asks who is online. Ask again to learn about changes. Answered by [PresenceReply]. */
+/** Asks who is online. Ask again to learn about changes. Answered by [PresenceReply], which leaves out people who hide it. */
 fun presenceQuery(udid: ByteArray, memberIds: List<String>, sequence: Long): Frame = frame(158) {
     raw(udid)
     list(memberIds) { string(it) }

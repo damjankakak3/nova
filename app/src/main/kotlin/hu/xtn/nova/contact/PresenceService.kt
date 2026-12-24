@@ -1,5 +1,6 @@
 package hu.xtn.nova.contact
 
+import android.util.Log
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.data.Chat
 import hu.xtn.nova.data.SettingsStore
@@ -75,10 +76,12 @@ class PresenceService(
 
     private suspend fun query(memberId: String): Presence? = try {
         val sequence = client.nextSequence()
-        val reply = client.request(presenceQuery(udid, listOf(memberId), sequence)) {
+        val frame = client.request(presenceQuery(udid, listOf(memberId), sequence)) {
             it.type == PresenceReply.TYPE && PresenceReply.read(it.body).sequence == sequence
         }
-        PresenceReply.read(reply.body).people.firstOrNull()
+        val reply = PresenceReply.read(frame.body)
+        if (reply.isAccepted) reply.people.firstOrNull() ?: Presence(memberId, isOnline = false, lastOnlineMs = null)
+        else null.also { Log.i("Nova", "the server does not want to tell who is online") }
     } catch (_: IOException) {
         null
     }

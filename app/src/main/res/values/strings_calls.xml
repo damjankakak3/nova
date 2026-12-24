@@ -26,6 +26,7 @@
     <string name="microphone_needed">Calls need the microphone</string>
     <string name="missed">Missed</string>
     <string name="add_people">Add people</string>
+    <string name="ongoing_calls">Ongoing calls</string>
     <string name="call_quality">%1$d ms · %2$s</string>
     <string name="quality_excellent">Excellent</string>
     <string name="quality_good">Good</string>

@@ -33,6 +33,7 @@ import hu.xtn.nova.media.VideoCompressor
 import hu.xtn.nova.media.VoiceRecorder
 import hu.xtn.nova.notification.Notifications
 import hu.xtn.nova.protocol.call.CallSignalsReply
+import hu.xtn.nova.protocol.call.HangUpReply
 import hu.xtn.nova.protocol.chat.ResendRequested
 import hu.xtn.nova.protocol.client.ClientStore
 import hu.xtn.nova.protocol.client.CommunitiesUpdate
@@ -95,7 +96,8 @@ class AccountSession(context: Context, val account: Account, private val setting
 
     /** Connects. Nothing is received before this. */
     fun start() {
-        for (type in listOf(OfflineMessagesDelivered.TYPE, ResendRequested.TYPE, CallSignalsReply.TYPE)) client.on(type) {} // nothing depends on them
+        val unimportant = listOf(OfflineMessagesDelivered.TYPE, ResendRequested.TYPE, CallSignalsReply.TYPE, HangUpReply.TYPE)
+        for (type in unimportant) client.on(type) {}
         client.on(CommunitiesUpdate.TYPE) { counters.setCommunitiesCursor(CommunitiesUpdate.read(it).cursor) }
         contacts.register()
         presence.register()
