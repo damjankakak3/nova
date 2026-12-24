@@ -11,7 +11,7 @@ class SendReply(val sequence: Long, val token: Long, private val status: Int, pr
     /** The recipient's devices changed; a direct message has to be encrypted again for the current ones, even if accepted. */
     val needsNewKeys: Boolean get() = status in STALE_KEYS || securityProblem
 
-    val failure: String get() = "status $status"
+    val outcome: String get() = "status $status" + if (securityProblem) " with a security problem" else ""
 
     companion object {
         const val TYPE = 74

@@ -144,7 +144,7 @@ class MessageEncoder(private val ownMemberId: String) {
             MediaExtra(isQuestion = 1),
         )
 
-        is MessageContent.Event, is MessageContent.Call, is MessageContent.Unsupported ->
+        is MessageContent.Event, is MessageContent.Call, is MessageContent.Unsupported, MessageContent.Unreadable ->
             throw IllegalArgumentException("${content::class.simpleName} cannot be sent")
     }
 
@@ -249,7 +249,7 @@ class MessageEncoder(private val ownMemberId: String) {
     private fun senderOf(quote: Quote) = quote.senderId.ifEmpty { ownMemberId }
 
     private fun quoted(quote: Quote): QuotedMessage {
-        val content = encode(quote.content.takeUnless { it is MessageContent.Unsupported } ?: MessageContent.Text(""), null).content
+        val content = encode(if (quote.content.isSendable) quote.content else MessageContent.Text(""), null).content
         return QuotedMessage(quote.token, content.mediaType, senderOf(quote), content.text.take(MAX_QUOTE_LENGTH))
     }
 
@@ -268,3 +268,6 @@ class MessageEncoder(private val ownMemberId: String) {
         const val MAX_QUOTE_LENGTH = 120
     }
 }
+
+private val MessageContent.isSendable: Boolean
+    get() = this !is MessageContent.Event && this !is MessageContent.Call && this !is MessageContent.Unsupported && this != MessageContent.Unreadable

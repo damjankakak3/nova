@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.room.withTransaction
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.contact.ContactService
+import hu.xtn.nova.data.Chat
 import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.MessageStatus
 import hu.xtn.nova.data.NovaDatabase
@@ -15,6 +16,7 @@ import hu.xtn.nova.protocol.chat.DeliveryReceipt
 import hu.xtn.nova.protocol.chat.GroupReadElsewhere
 import hu.xtn.nova.protocol.chat.IncomingDeletion
 import hu.xtn.nova.protocol.chat.IncomingGroupReaction
+import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.PlainDirectMessage
 import hu.xtn.nova.protocol.chat.PlainGroupMessage
 import hu.xtn.nova.protocol.chat.Quote
@@ -33,9 +35,14 @@ import hu.xtn.nova.protocol.e2e.IncomingGroupMessage
 import hu.xtn.nova.protocol.e2e.PeerSession
 import hu.xtn.nova.protocol.e2e.messageReceivedAck
 import hu.xtn.nova.protocol.wire.Frame
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
+import java.io.IOException
 
 /**
  * Stores what others send. A message is decrypted and stored in one transaction together with the keys it
@@ -50,6 +57,7 @@ class Inbox(
     private val keyExchange: KeyExchange,
     private val groupKeys: GroupKeys,
     private val messageStore: MessageStore,
+    private val scope: CoroutineScope,
 ) {
     private val chats = database.chats()
     private val messages = database.messages()
@@ -85,10 +93,16 @@ class Inbox(
                 )
                 messageStore.apply(chats.direct(memberId), read(decrypted), origin)
             }
-        } catch (failure: DecryptionFailed) {
+        } catch (failure: Exception) {
+            if (failure is CancellationException || failure is IOException) throw failure
             Log.i("Nova", "cannot read a direct message", failure)
-            keyExchange.repair(senderId)
-            requestAgain(senderId, incoming.token)
+            val origin = Origin(incoming.token, senderId.orNullIfSelf(), incoming.sentAtMs, incoming.timerSeconds)
+            keepPlace(origin) { chats.direct(memberId) }
+            if (failure is DecryptionFailed) {
+                keyExchange.repair(senderId, incoming.sessionId, incoming.token)
+                requestAgain(senderId, incoming.token)
+            }
+            if (System.currentTimeMillis() - incoming.sentAtMs > LONGEST_WAIT_MS) once(incoming.token, messageReceivedAck(incoming.token)) { null }
         }
         contacts.learn(memberId, if (incoming.isFromOwnDevice) "" else incoming.senderName)
     }
@@ -116,11 +130,16 @@ class Inbox(
                 )
                 messageStore.apply(chats.group(incoming.groupId), read(decrypted.content), origin)
             }
-        } catch (failure: DecryptionFailed) {
+        } catch (failure: Exception) {
+            if (failure is CancellationException || failure is IOException) throw failure
             Log.i("Nova", "cannot read a group message", failure)
-            groupKeys.request(incoming.groupId)
-            requestAgain(senderId, incoming.token)
-            client.send(incoming.undecryptableAck())
+            val origin = Origin(incoming.token, senderId.orNullIfSelf(), incoming.sentAtMs, incoming.timerSeconds)
+            keepPlace(origin) { chats.group(incoming.groupId) }
+            if (failure is DecryptionFailed) {
+                groupKeys.request(incoming.groupId)
+                requestAgain(senderId, incoming.token)
+                client.send(incoming.undecryptableAck())
+            }
         }
         contacts.learn(senderId, incoming.senderName)
         groups.learn(incoming.groupId)
@@ -165,9 +184,10 @@ class Inbox(
     }
 
     private suspend fun receive(receipt: DeliveryReceipt) {
-        messages.findByToken(receipt.token)?.let { message ->
-            if (receipt.isRead) messages.advanceStatus(message.chatId, receipt.token, MessageStatus.READ, UNREAD)
-            else messages.advanceStatus(message.chatId, receipt.token, MessageStatus.DELIVERED, listOf(MessageStatus.SENT))
+        val token = messageStore.originalOf(receipt.token)
+        messages.findByToken(token)?.let { message ->
+            if (receipt.isRead) messages.advanceStatus(message.chatId, token, MessageStatus.READ, UNREAD)
+            else messages.advanceStatus(message.chatId, token, MessageStatus.DELIVERED, listOf(MessageStatus.SENT))
         }
         if (receipt.needsAck) client.send(deliveryReceiptAck(receipt.token))
     }
@@ -198,13 +218,26 @@ class Inbox(
         if (message?.senderId != null) _arrivals.emit(message)
     }
 
+    /** Shows that there is a message which cannot be read. Tells about it only if it stays that way. */
+    private suspend fun keepPlace(origin: Origin, chat: suspend () -> Chat) {
+        val message = database.withTransaction {
+            messageStore.apply(chat(), ChatAction.NewMessage(MessageContent.Unreadable), origin)
+        } ?: return
+        if (message.senderId != null) scope.launch {
+            delay(REPAIR_TIME_MS)
+            if (messages.find(message.id)?.content == MessageContent.Unreadable) _arrivals.emit(message)
+        }
+    }
+
     private suspend fun requestAgain(senderId: String, token: Long) {
         if (resends.tryUse(token)) client.send(resendRequest(senderId, token, client.nextSequence()))
     }
 
-    private suspend fun read(content: WireContent): ChatAction = when (val action = decodeMessage(content)) {
+    private suspend fun read(content: WireContent): ChatAction = resolved(decodeMessage(content))
+
+    private suspend fun resolved(action: ChatAction): ChatAction = when (action) {
         is ChatAction.NewMessage -> action.copy(quote = action.quote?.resolved())
-        is ChatAction.Resent -> action.copy(message = action.message.copy(quote = action.message.quote?.resolved()))
+        is ChatAction.Resent -> action.copy(action = resolved(action.action))
         else -> action
     }
 
@@ -213,6 +246,11 @@ class Inbox(
     private fun String.orNullIfSelf(): String? = takeUnless { it == account.memberId }
 
     private companion object {
+        /** Usually long enough to get new keys and the message once more. */
+        const val REPAIR_TIME_MS = 30_000L
+
+        /** The server delivers an unreadable message again and again for as long. */
+        const val LONGEST_WAIT_MS = 24 * 60 * 60_000L
         val UNREAD = listOf(MessageStatus.SENT, MessageStatus.DELIVERED)
     }
 }

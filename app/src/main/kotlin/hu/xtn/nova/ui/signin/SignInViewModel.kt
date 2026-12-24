@@ -10,6 +10,8 @@ import hu.xtn.nova.AppContainer
 import hu.xtn.nova.R
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.account.Country
+import hu.xtn.nova.backup.WrongPassword
+import hu.xtn.nova.backup.isSealed
 import hu.xtn.nova.protocol.account.CodeChannel
 import hu.xtn.nova.protocol.account.PhoneModel
 import hu.xtn.nova.protocol.account.Registration
@@ -17,6 +19,7 @@ import hu.xtn.nova.protocol.account.RegistrationRefused
 import hu.xtn.nova.protocol.account.RegistrationRefused.Reason
 import hu.xtn.nova.protocol.account.SessionFile
 import hu.xtn.nova.protocol.transport.DeviceCredentials
+import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +43,8 @@ data class SignInState(
     val pin: String = "",
     val isBusy: Boolean = false,
     @StringRes val error: Int? = null,
+    /** A backup that was picked and needs its password. */
+    val backup: Uri? = null,
 ) {
     val canContinue: Boolean
         get() = !isBusy && if (codeRequest == null) country.parse(phone) != null
@@ -89,11 +94,22 @@ class SignInViewModel(private val container: AppContainer, country: Country) : V
         _state.update { SignInState(it.country, it.phone) }
     }
 
-    fun importSession(context: Context, file: Uri) = run {
-        val session = withContext(Dispatchers.IO) {
-            val input = context.contentResolver.openInputStream(file) ?: throw IOException("the file cannot be read")
-            input.use(SessionFile::read)
-        }
+    /** Takes over the account from a backup, which needs a password first, or from a session file. */
+    fun open(context: Context, file: Uri) = run(failure = R.string.file_unreadable) {
+        val start = withContext(Dispatchers.IO) { context.read(file).use { input -> ByteArray(16).also { input.read(it) } } }
+        if (isSealed(start)) _state.update { it.copy(backup = file) } else importSession(context, file)
+    }
+
+    fun forgetBackup() = _state.update { it.copy(backup = null) }
+
+    fun restore(context: Context, file: Uri, password: String) = run(failure = R.string.file_unreadable) {
+        container.restore(withContext(Dispatchers.IO) { context.read(file) }, password)
+    }
+
+    private fun Context.read(file: Uri): InputStream = contentResolver.openInputStream(file) ?: throw IOException("the file cannot be read")
+
+    private suspend fun importSession(context: Context, file: Uri) {
+        val session = withContext(Dispatchers.IO) { context.read(file).use(SessionFile::read) }
         container.signIn(Account.create(session.credentials, state.value.country.code, session.keys), preKeys = session.preKeys)
     }
 
@@ -108,7 +124,7 @@ class SignInViewModel(private val container: AppContainer, country: Country) : V
     }
 
     /** Runs one step at a time and shows why it failed. */
-    private fun run(step: suspend () -> Unit) {
+    private fun run(@StringRes failure: Int? = null, step: suspend () -> Unit) {
         if (state.value.isBusy) return
         _state.update { it.copy(isBusy = true, error = null) }
         viewModelScope.launch {
@@ -117,8 +133,10 @@ class SignInViewModel(private val container: AppContainer, country: Country) : V
                 null
             } catch (refusal: RegistrationRefused) {
                 refusal.reason.message()
+            } catch (_: WrongPassword) {
+                R.string.wrong_password
             } catch (_: IOException) {
-                if (state.value.codeRequest == null && registration == null) R.string.sign_in_failed else R.string.no_connection
+                failure ?: if (state.value.codeRequest == null && registration == null) R.string.sign_in_failed else R.string.no_connection
             }
             _state.update { it.copy(isBusy = false, error = error, code = if (error == R.string.wrong_code) "" else it.code) }
         }

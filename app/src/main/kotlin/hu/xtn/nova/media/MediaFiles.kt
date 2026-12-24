@@ -38,7 +38,7 @@ class MediaFiles(private val context: Context) {
 
     fun deleteAll() {
         directory.listFiles().orEmpty().forEach { it.delete() }
-        photos.listFiles().orEmpty().forEach { it.delete() }
+        clearCache()
     }
 
     /** Deletes the files whose messages are gone. New files are spared, as their message may not be stored yet. */

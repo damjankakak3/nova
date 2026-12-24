@@ -64,5 +64,18 @@ hold a copy of what the database knows.
   life only every ten minutes, but connections that quiet die without either side being told. Whatever arrives keeps
   the phone awake for a moment, and files and calls do until they are done. The state, the server, the delay and the
   last error are shown under Settings, Connection.
+- **Sessions follow the rules of the official app.** The id of a session is that of the peer's device, so it stays the
+  same when the session starts anew. A start with an unknown token always replaces the session: the peer has lost its
+  keys or cannot read what this device sends. A message that cannot be decrypted starts the session anew only if its
+  token is higher than that of the start, as older ones prove nothing. It is then asked for again, and comes back as a
+  copy that names the original.
+- **A restored backup starts new sessions but keeps the group keys.** Sessions are ratchets that have moved on, while
+  a group key can be moved forward from any earlier step.
+- **Tokens tell the time.** The time next to a message is that of its delivery. Its token holds the time the server
+  accepted it.
+- **Resources are opened by their full path.** Classes have other names in a release build, so relative paths fail
+  there, and only there.
 - **Media requests have sorted parameters.** The media server answers HTTP 425 to any other order.
+- **Finding faults.** After `adb shell setprop log.tag.Nova DEBUG` and a restart of the app, the log lists the type and
+  size of every message in both directions, never the content.
 - **One account per installation.**

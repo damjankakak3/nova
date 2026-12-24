@@ -44,6 +44,19 @@ class GroupKeyTest {
     }
 
     @Test
+    fun `a copy from a backup and the others understand each other`() {
+        val saved = GroupKey.generate()
+        var current = saved
+        repeat(120) { current = current.advance().next }
+        val restored = GroupKey.decode(saved.encode())
+
+        val theirs = current.advance()
+        assertContentEquals(theirs.messageKey, restored.at(theirs.count).messageKey)
+        val ours = restored.advance()
+        assertContentEquals(ours.messageKey, current.at(ours.count).messageKey)
+    }
+
+    @Test
     fun `a step far in the future is refused`() {
         assertFailsWith<DecryptionFailed> { key.at(1_000_000) }
     }

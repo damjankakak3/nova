@@ -3,6 +3,7 @@ package hu.xtn.nova
 import android.content.Context
 import android.util.Log
 import hu.xtn.nova.account.Account
+import hu.xtn.nova.backup.BackupService
 import hu.xtn.nova.call.CallService
 import hu.xtn.nova.chat.ChatService
 import hu.xtn.nova.connection.Awake
@@ -29,8 +30,10 @@ import hu.xtn.nova.media.MediaService
 import hu.xtn.nova.media.VideoCompressor
 import hu.xtn.nova.media.VoiceRecorder
 import hu.xtn.nova.notification.Notifications
+import hu.xtn.nova.protocol.chat.ResendRequested
 import hu.xtn.nova.protocol.client.ClientStore
 import hu.xtn.nova.protocol.client.CommunitiesUpdate
+import hu.xtn.nova.protocol.client.OfflineMessagesDelivered
 import hu.xtn.nova.protocol.client.ConnectionState
 import hu.xtn.nova.protocol.client.ViberClient
 import hu.xtn.nova.protocol.media.MediaServer
@@ -56,9 +59,12 @@ class AccountSession(context: Context, val account: Account, private val setting
     val database = NovaDatabase.open(context)
     private val counters = Counters(database)
     private val awake = Awake(context)
-    val client = ViberClient(account.credentials, account.profile, counters, ::chooseServer, awake::forAMoment) { message, failure ->
-        Log.i("Nova", message, failure)
-    }
+    /** `adb shell setprop log.tag.Nova DEBUG` shows the type and size of every message from the next start on. */
+    private val isTracing = Log.isLoggable("Nova", Log.DEBUG)
+    val client = ViberClient(
+        account.credentials, account.profile, counters, ::chooseServer, awake::forAMoment,
+        trace = { if (isTracing) Log.d("Nova", it()) },
+    ) { message, failure -> Log.i("Nova", message, failure) }
 
     private val messageStore = MessageStore(database, settings)
     val contacts = ContactService(account, client, database, AddressBook(context), messageStore, scope)
@@ -67,7 +73,7 @@ class AccountSession(context: Context, val account: Account, private val setting
     val groups = GroupService(account, client, database, contacts, keyExchange, groupKeys, messageStore, scope)
     val chats = ChatService(database)
     val presence = PresenceService(account, client, contacts, settings, scope)
-    val inbox = Inbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore)
+    val inbox = Inbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore, scope)
     val devices = DeviceService(account, client)
     val calls = CallService(context, account, client, database, contacts, groups, messageStore, settings, awake, scope)
     private val outbox = Outbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore, scope)
@@ -79,12 +85,14 @@ class AccountSession(context: Context, val account: Account, private val setting
         MediaServer(OkHttpClient(), MediaToken(client)::get, account.profile, account.credentials.udid),
         files, videos, settings, awake, scope,
     )
+    val backup = BackupService(context, account, database, files, settings, awake)
     val notifications = Notifications(context, database, settings, scope)
     val preparer = MediaPreparer(context, files, videos, settings)
     val voiceRecorder = VoiceRecorder(context, files)
 
     /** Connects. Nothing is received before this. */
     fun start() {
+        for (type in listOf(OfflineMessagesDelivered.TYPE, ResendRequested.TYPE)) client.on(type) {} // nothing depends on them
         client.on(CommunitiesUpdate.TYPE) { counters.setCommunitiesCursor(CommunitiesUpdate.read(it).cursor) }
         contacts.register()
         presence.register()

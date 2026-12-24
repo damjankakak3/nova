@@ -76,9 +76,6 @@ interface ChatDao {
     @Query("SELECT * FROM chats WHERE groupId = :groupId")
     suspend fun findGroup(groupId: Long): Chat?
 
-    @Query("SELECT * FROM chats WHERE groupId IS NOT NULL AND isMember")
-    suspend fun joinedGroups(): List<Chat>
-
     @Transaction
     suspend fun direct(memberId: String): Chat =
         findDirect(memberId) ?: Chat(memberId = memberId).let { it.copy(id = insert(it)) }

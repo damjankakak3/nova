@@ -104,4 +104,9 @@
         <item quantity="one">%1$d eszköz</item>
         <item quantity="other">%1$d eszköz</item>
     </plurals>
+    <string name="backup">Biztonsági mentés</string>
+    <string name="backup_media">Fotók, videók és fájlok</string>
+    <string name="save_backup">Mentés készítése</string>
+    <string name="backup_failed">A mentés nem sikerült</string>
+    <string name="new_password">Jelszó, legalább 8 karakter</string>
 </resources>

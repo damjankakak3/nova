@@ -1,30 +1,41 @@
 package hu.xtn.nova.ui.settings
 
 import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import hu.xtn.nova.AccountSession
 import hu.xtn.nova.R
+import hu.xtn.nova.backup.BackupState
 import hu.xtn.nova.data.MessageType
 import hu.xtn.nova.data.NovaDatabase
+import hu.xtn.nova.ui.LocalSession
 import hu.xtn.nova.ui.components.ConfirmDialog
 import hu.xtn.nova.ui.components.InfoRow
 import hu.xtn.nova.ui.components.SectionTitle
 import hu.xtn.nova.ui.components.SettingRow
 import hu.xtn.nova.ui.components.SettingsPage
+import hu.xtn.nova.ui.components.SwitchRow
+import hu.xtn.nova.ui.components.TextDialog
+import hu.xtn.nova.ui.components.formatDateTime
 import hu.xtn.nova.ui.sessionViewModel
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -96,6 +107,7 @@ fun StorageScreen(onBack: () -> Unit) = SettingsPage(stringResource(R.string.sto
     SectionTitle(stringResource(R.string.cache))
     SettingRow(stringResource(R.string.clear_cache), Modifier.clickable(onClick = viewModel::clearCache), Icons.Outlined.CleaningServices, size(current.cache))
 
+    BackupSection()
     deleting?.let { group ->
         ConfirmDialog(
             stringResource(R.string.delete_received, stringResource(group.label)), stringResource(R.string.delete),
@@ -103,4 +115,38 @@ fun StorageScreen(onBack: () -> Unit) = SettingsPage(stringResource(R.string.sto
             text = stringResource(R.string.delete_received_warning),
         )
     }
+}
+
+@Composable
+private fun BackupSection() {
+    val context = LocalContext.current
+    val session = LocalSession.current
+    val state by session.backup.state.collectAsStateWithLifecycle()
+    val lastAt by session.backup.lastAt.collectAsStateWithLifecycle(null)
+    var withMedia by rememberSaveable { mutableStateOf(true) }
+    var password by rememberSaveable { mutableStateOf("") }
+    var isAsking by rememberSaveable { mutableStateOf(false) }
+    val target = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { file ->
+        val chosen = password
+        password = ""
+        if (file != null) session.launch { session.backup.write(file, chosen, withMedia) }
+    }
+    val status = when (val current = state) {
+        is BackupState.Running -> "${(current.progress * 100).toInt()} %"
+        BackupState.Failed -> stringResource(R.string.backup_failed)
+        BackupState.Idle -> lastAt?.let { formatDateTime(context, it) }.orEmpty()
+    }
+    SectionTitle(stringResource(R.string.backup))
+    SwitchRow(stringResource(R.string.backup_media), withMedia, { withMedia = it })
+    SettingRow(
+        stringResource(R.string.save_backup), Modifier.clickable(enabled = state !is BackupState.Running) { isAsking = true }, Icons.Outlined.Save, status,
+    )
+    if (isAsking) TextDialog(
+        stringResource(R.string.new_password), stringResource(R.string.next),
+        onConfirm = {
+            password = it
+            target.launch("Nova ${LocalDate.now()}.backup")
+        },
+        onDismiss = { isAsking = false }, keyboard = KeyboardType.Password, isValid = { it.length >= 8 },
+    )
 }

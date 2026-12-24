@@ -149,7 +149,8 @@ class ConversationViewModel(
             val chat = partner.first().chat
             unreadAfter.value = chat.readToken
             if (chat.draft.isNotEmpty() && text.text.isEmpty()) text.setTextAndPlaceCursorAtEnd(chat.draft)
-            startAt?.let { jumpTo(it) }
+            val unread = messages.idsReceivedAfter(chatId, chat.readToken)
+            (startAt ?: unread.firstOrNull()?.takeIf { unread.size > SCREENFUL })?.let { jumpTo(it) }
             chat.groupId?.let { launch { session.groups.learn(it) } }
             launch { shareTyping(chat) }
             snapshotFlow { text.text.toString() }.drop(1).debounce(500).collectLatest { saveDraft() }
@@ -213,6 +214,10 @@ class ConversationViewModel(
         uris.forEachIndexed { index, uri ->
             sendAttachment { session.preparer.prepare(uri, if (index == 0) caption else "") }
         }
+    }
+
+    fun sendFiles(uris: List<Uri>) = act {
+        uris.forEach { uri -> sendAttachment { session.preparer.prepareFile(uri) } }
     }
 
     fun sendContent(content: MessageContent) = act { service.send(chatId, content, takeReply()) }
@@ -315,6 +320,9 @@ class ConversationViewModel(
 
     private companion object {
         const val PAGE = 60
+
+        /** Fewer unread messages than this are visible anyway. */
+        const val SCREENFUL = 8
         const val TYPING_REPEAT_MS = 4_000L
     }
 }

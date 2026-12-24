@@ -5,7 +5,10 @@
     <string name="country">Country</string>
     <string name="phone_number">Number</string>
     <string name="next">Next</string>
-    <string name="import_session">Import session file</string>
+    <string name="open_backup">Open backup or session file</string>
+    <string name="password">Password</string>
+    <string name="open">Open</string>
+    <string name="wrong_password">Wrong password</string>
     <string name="code">Code</string>
     <string name="code_by_sms">6-digit code from the text message</string>
     <string name="code_by_call">Last 4 digits of the number that is calling</string>

@@ -18,10 +18,12 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 | Message info: sent, delivered, read, seen by | message menu | sent, delivered |
 | Groups: making, renaming, members, roles, joining by link | chat info, new group | all but joining |
 | Disappearing messages | chat info | receiving a change |
-| Voice and video calls, group calls, adding people | call screen | outgoing, also in a group |
+| Voice and video calls, group calls, adding people | call screen | yes |
 | Server choice, reconnecting, state of the connection | settings, connection | yes |
 | Safety numbers, repairing broken sessions, asking for a message again | encryption, automatic | yes |
 | Linked devices | settings | |
+| Backup into an encrypted file, moving to another phone, which the development client lacked | settings, storage; sign-in | yes |
+| Messages that cannot be decrypted keep their place until they are sent again, also new | conversation | yes |
 | Sign-in by phone number or session file | sign-in | session file |
 
 Left out on purpose: the diagnostics card and call statistics, which were tools for development, and the hook

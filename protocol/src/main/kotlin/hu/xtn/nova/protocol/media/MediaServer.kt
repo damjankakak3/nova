@@ -29,7 +29,10 @@ import java.io.InputStream
 import java.io.InterruptedIOException
 import java.util.UUID
 
-class MediaRefused(val code: Int, what: String) : IOException("$what: HTTP $code")
+class MediaRefused(val code: Int, what: String) : IOException("$what: HTTP $code") {
+    /** Whether asking again is pointless. */
+    val isFinal: Boolean get() = code in 400..499 && code != 408 && code != 429
+}
 
 /** Stores and fetches the files of messages. They are encrypted before they leave this device. */
 class MediaServer(

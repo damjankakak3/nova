@@ -63,6 +63,8 @@ class ViberClient(
     private val chooseServer: (failures: Int) -> ServerAddress = { ServerAddress.KNOWN[it % ServerAddress.KNOWN.size] },
     /** Called when something arrives or the connection breaks, as a sleeping device may stop again right away. */
     private val stayAwake: () -> Unit = {},
+    /** Told about every message in either direction, for finding faults. */
+    private val trace: (() -> String) -> Unit = {},
     private val log: (String, Throwable?) -> Unit,
 ) {
     private class Waiter(val match: (Frame) -> Boolean) {
@@ -124,6 +126,7 @@ class ViberClient(
         val current = connection ?: throw IOException("not connected")
         try {
             current.send(frame)
+            trace { "sent $frame" }
         } catch (failure: IOException) {
             current.close() // the reader notices and reconnects
             throw failure
@@ -190,6 +193,7 @@ class ViberClient(
                 launch {
                     opened.frames.collect { frame ->
                         stayAwake()
+                        trace { "received $frame" }
                         if (!answerWaiter(frame)) inbox.send(frame)
                     }
                 }

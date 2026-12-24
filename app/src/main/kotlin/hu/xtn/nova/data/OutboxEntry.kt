@@ -86,4 +86,7 @@ interface OutboxDao {
 
     @Query("DELETE FROM outbox WHERE id = :id")
     suspend fun remove(id: Long)
+
+    @Query("DELETE FROM outbox")
+    suspend fun removeAll()
 }

@@ -58,7 +58,7 @@ class VideoCompressor(private val context: Context, private val settings: Settin
 
     suspend fun compress(video: File, size: VideoSize, target: File) {
         val bitrate = min(quality.videoBitrate, SIZE_LIMIT * 8_000 / size.durationMs.coerceAtLeast(1) - AUDIO_BITRATE)
-        if (bitrate < LOWEST_BITRATE) throw IOException("the video is too long")
+        if (bitrate < LOWEST_BITRATE) throw FileTooLarge()
         val side = min(min(size.width, size.height), if (bitrate >= 1_200_000) quality.videoSide else 480)
         val height = size.height * side / min(size.width, size.height) / 2 * 2
         withContext(Dispatchers.Main) { export(video, height, bitrate.toInt(), target) }
@@ -89,8 +89,8 @@ class VideoCompressor(private val context: Context, private val settings: Settin
     }
 
     private companion object {
-        const val SIZE_LIMIT = 90L * 1024 * 1024
         const val LOWEST_BITRATE = 200_000L
+        const val SIZE_LIMIT = 90L * 1024 * 1024
         const val AUDIO_BITRATE = 160_000L
     }
 }

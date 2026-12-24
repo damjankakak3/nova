@@ -39,6 +39,7 @@ import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.client.ConnectionState
 import hu.xtn.nova.protocol.client.ViberClient
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -50,6 +51,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** A call of a group that others are in. */
 data class RunningCall(val token: Long, val isVideo: Boolean, val memberIds: List<String>)
@@ -75,7 +78,10 @@ class CallService(
 
     /** The party of a call that rings; needed to decline it. */
     private var partyToken = 0L
-    private val endedTokens = HashSet<Long>()
+    private val endedTokens: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+
+    /** Held while deciding whether a call rings, which two messages of the server can cause. */
+    private val ringing = Mutex()
 
     /** Signals of calls the server has not announced yet. */
     private val strays = ArrayDeque<IncomingCallSignals>()
@@ -90,7 +96,7 @@ class CallService(
 
     fun register() {
         client.on(PreCall.TYPE) { onPreCall(PreCall.read(it)) }
-        client.on(IncomingCall.TYPE) { onIncomingCall(IncomingCall.read(it)) }
+        client.on(IncomingCall.TYPE) { body -> ringing.withLock { onIncomingCall(IncomingCall.read(body)) } }
         client.on(MissedCall.TYPE) { body ->
             val call = MissedCall.read(body)
             onMissed(call)
@@ -114,8 +120,10 @@ class CallService(
         client.on(IncomingCallSignals.TYPE) { body ->
             val signals = IncomingCallSignals.read(body)
             client.send(callSignalsAck(signals))
-            val call = findDirect(signals.token)
-            if (call != null) call.onSignals(signals) else if (signals.token !in endedTokens) keep(signals)
+            ringing.withLock {
+                val call = findDirect(signals.token)
+                if (call != null) call.onSignals(signals) else if (signals.token !in endedTokens) keep(signals)
+            }
         }
         client.on(PeerHungUp.TYPE) { body ->
             val hungUp = PeerHungUp.read(body)
@@ -130,7 +138,7 @@ class CallService(
     }
 
     suspend fun start(chat: Chat, isVideo: Boolean) {
-        if (current.value != null) return
+        if (isBusyFor(0)) return
         val groupId = chat.groupId
         val call = when {
             groupId == null -> DirectCall(chat.id, null, CallPeer(chat.memberId!!), isVideo, context, line, scope)
@@ -162,13 +170,20 @@ class CallService(
         // What kind of call it is follows right away. If not, it rings as a voice call.
         scope.launch {
             delay(1_500)
-            if (canRing(call.token, call.caller)) ringDirect(call.token, call.caller, isVideo = false).onPreCall(call)
+            ringing.withLock {
+                if (!canRing(call.token, call.caller)) return@withLock
+                partyToken = 0
+                ringDirect(call.token, call.caller, isVideo = false).onPreCall(call)
+            }
         }
     }
 
     private suspend fun onIncomingCall(call: IncomingCall) {
         client.send(incomingCallAck(call, isBusy = isBusyFor(call.token)))
-        findDirect(call.token)?.let { return it.onIncomingCall(call) }
+        findDirect(call.token)?.let {
+            partyToken = call.partyToken
+            return it.onIncomingCall(call)
+        }
         if (call.callerName.isNotEmpty()) contacts.learn(call.caller.memberId, call.callerName)
         val group = call.group
         if (group == null) {
@@ -202,7 +217,7 @@ class CallService(
         scope.launch { audio.accompany(call) }
         scope.launch { CallNotifications.accompany(context, call, database) }
         scope.launch {
-            val last = awake.during { call.state.first { it.phase == CallPhase.ENDED } }
+            val last = awake.during(LONGEST_CALL_MS) { call.state.first { it.phase == CallPhase.ENDED } }
             endedTokens += call.token
             record(call, last)
             delay(1_500)
@@ -239,6 +254,7 @@ class CallService(
         if (missed.reason != MissedCall.Reason.MISSED || missed.token in endedTokens) return
         if (group != null && group.state != MissedGroupCall.State.MISSED) return
         val senderId = contacts.resolve(missed.callerId)
+        if (isBlocked(senderId)) return
         val content = MessageContent.Call(missed.isVideo || group?.isVideo == true, 0, isGroup = group != null)
         store.addCall(chat, content, Origin(missed.token, senderId, missed.calledAtMs))?.let { _missed.emit(it) }
     }
@@ -277,8 +293,10 @@ class CallService(
 
     private suspend fun canRing(token: Long, caller: CallPeer) =
         token !in endedTokens && find(token) == null && !isBusyFor(token) &&
-            database.contacts().find(contacts.resolve(caller.memberId))?.isBlocked != true &&
+            !isBlocked(contacts.resolve(caller.memberId)) &&
             client.state.value is ConnectionState.Online
+
+    private suspend fun isBlocked(memberId: String) = database.contacts().find(memberId)?.isBlocked == true
 
     private fun endOf(call: Call, reason: HangUpReason) = when (reason) {
         HangUpReason.ANSWERED_ELSEWHERE, HangUpReason.TRANSFERRED -> CallEnd.ON_ANOTHER_DEVICE
@@ -286,5 +304,9 @@ class CallService(
         HangUpReason.ERROR -> CallEnd.FAILED
         HangUpReason.HUNG_UP, HangUpReason.PEER_HUNG_UP, HangUpReason.CANCELLED ->
             if (call.state.value.phase == CallPhase.CALLING) CallEnd.DECLINED else CallEnd.HUNG_UP
+    }
+
+    private companion object {
+        const val LONGEST_CALL_MS = 12 * 60 * 60_000L
     }
 }

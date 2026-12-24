@@ -6,6 +6,7 @@ import hu.xtn.nova.protocol.e2e.IncomingGroupSecret
 import hu.xtn.nova.protocol.e2e.KeyHeader
 import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
+import hu.xtn.nova.protocol.wire.acceptedAt
 import hu.xtn.nova.protocol.wire.frame
 
 /** Something happened to a group. The key of an encrypted group arrives this way too. Confirm it with [groupChangeAck]. */
@@ -48,7 +49,7 @@ class GroupChange(
             skip(20) // udid
             val groupId = u64()
             val token = u64()
-            val timeMs = time()
+            val timeMs = acceptedAt(token, time())
             skip(4) // flags
             val memberId = string()
             val kind = kindOf(u32())

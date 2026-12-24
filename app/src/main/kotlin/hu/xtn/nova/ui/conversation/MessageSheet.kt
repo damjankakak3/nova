@@ -67,11 +67,12 @@ private fun Message.actions(canWrite: Boolean, hasFile: Boolean): List<MessageAc
     val isSent = token != null && !isDeleted
     when (it) {
         MessageAction.RETRY -> status == MessageStatus.FAILED
-        MessageAction.REPLY -> canWrite && isSent && content !is MessageContent.Call
+        MessageAction.REPLY -> canWrite && isQuotable
         MessageAction.COPY -> !isDeleted && text.isNotEmpty()
         MessageAction.EDIT -> canWrite && isSent && senderId == null &&
             (content is MessageContent.Text || content is MessageContent.Photo || content is MessageContent.Video)
-        MessageAction.FORWARD -> !isDeleted && content !is MessageContent.Call && content !is MessageContent.Unsupported
+        MessageAction.FORWARD -> !isDeleted && content !is MessageContent.Call &&
+            content !is MessageContent.Unsupported && content != MessageContent.Unreadable
         MessageAction.SAVE -> !isDeleted && hasFile && CanSaveToPhone
         MessageAction.SHARE -> !isDeleted && hasFile
         MessageAction.INFO -> isSent

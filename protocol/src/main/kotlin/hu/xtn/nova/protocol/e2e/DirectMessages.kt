@@ -6,6 +6,7 @@ import hu.xtn.nova.protocol.crypto.Sealed
 import hu.xtn.nova.protocol.crypto.randomBytes
 import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
+import hu.xtn.nova.protocol.wire.acceptedAt
 import hu.xtn.nova.protocol.wire.frame
 import hu.xtn.nova.protocol.wire.requireSendable
 
@@ -102,7 +103,7 @@ class IncomingDirectMessage(
             val flags = u32()
             val envelope = WireContent(mediaType = u8(), downloadId = string(), bucket = string())
             val senderName = string()
-            val sentAtMs = u64()
+            val sentAtMs = acceptedAt(token, time())
             val keyHeader = KeyHeader.read(this)
             val text = Sealed(bytes(), raw(16))
             val thumbnail = Sealed(bytes(), raw(16))

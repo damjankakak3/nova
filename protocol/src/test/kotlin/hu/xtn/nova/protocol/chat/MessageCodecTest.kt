@@ -59,6 +59,13 @@ class MessageCodecTest {
     }
 
     @Test
+    fun `a reaction can be sent again as well`() {
+        val wire = encoder.reaction(Quote(77, "anna", content = MessageContent.Text("question")), "\uD83D\uDE2E", previous = null)
+        val again = wire.copy(info = MessageInfo.decode(wire.info).copy(resent = ResentMessage(88, 1000)).encode())
+        assertEquals(ChatAction.Resent(88, 1000, decodeMessage(wire)), decodeMessage(again))
+    }
+
+    @Test
     fun `edits and reactions name the message they change`() {
         assertEquals(ChatAction.Edit(77, "new", emptyList()), decodeMessage(encoder.edit(77, "new", emptyList())))
         val target = Quote(77, senderId = "", content = MessageContent.Text("hi"))

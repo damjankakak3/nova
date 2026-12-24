@@ -82,23 +82,26 @@ class MediaService(
         outbox.observeUploads().collect { entries ->
             val waiting = entries.associateBy { it.id }
             (uploads.keys - waiting.keys).forEach { uploads.remove(it)?.cancel() }
-            (waiting - uploads.keys).forEach { (id, entry) -> uploads[id] = launch { slots.withPermit { upload(entry) } } }
+            (waiting - uploads.keys).forEach { (id, entry) -> uploads[id] = launch { upload(entry) } }
         }
     }
 
     private suspend fun upload(entry: OutboxEntry) {
-        val message = messages.find((entry.action as PendingAction.SendMessage).messageId) ?: return outbox.remove(entry.id)
-        val isForCommunity = database.chats().find(message.chatId)?.isCommunity == true
+        val isForCommunity = database.chats().find(entry.chatId)?.isCommunity == true
+        var failures = 0
         while (true) {
+            // Read anew each time, as a video that has been made smaller is not to be done again.
+            val message = messages.find((entry.action as PendingAction.SendMessage).messageId) ?: return outbox.remove(entry.id)
             try {
-                track(message.id) { upload(message, isForCommunity, it) }
+                track(message.id) { progress -> slots.withPermit { upload(message, isForCommunity, progress) } }
                 outbox.setReady(entry.id)
                 return
             } catch (failure: IOException) {
                 Log.i("Nova", "an upload failed", failure)
                 val file = files.find(message.localFile)
-                if (failure is MediaRefused || file == null || file.length() == 0L) return giveUp(entry, message)
-                delay(RETRY_DELAY_MS)
+                val isFinal = failure is FileTooLarge || failure is MediaRefused && failure.isFinal
+                if (isFinal || file == null || file.length() == 0L) return giveUp(entry, message)
+                delay(RETRY_DELAYS_MS[failures++.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
             }
         }
     }
@@ -119,7 +122,13 @@ class MediaService(
         val size = withContext(Dispatchers.IO) { videos.measure(original) }
         if (size == null || !videos.isWorthIt(original, size)) return message
         val name = files.newName("mp4")
-        videos.compress(original, size, files[name])
+        try {
+            videos.compress(original, size, files[name])
+        } catch (failure: IOException) {
+            if (original.length() > MAX_DOCUMENT_SIZE) throw FileTooLarge()
+            Log.w("Nova", "a video is sent as it is", failure)
+            return message
+        }
         val smaller = videos.measure(files[name]) ?: return message
         val updated = content.copy(content.file.copy(size = files[name].length()), width = smaller.width, height = smaller.height)
         database.withTransaction {
@@ -230,7 +239,7 @@ class MediaService(
     }
 
     private companion object {
-        const val RETRY_DELAY_MS = 5_000L
+        val RETRY_DELAYS_MS = longArrayOf(5_000, 15_000, 60_000, 300_000)
         const val AUTO_DOWNLOAD_LIMIT = 16L * 1024 * 1024
     }
 }

@@ -44,6 +44,7 @@
     <string name="video_call">Videóhívás</string>
     <string name="deleted_message">Törölt üzenet</string>
     <string name="unsupported_message">Csak a Viberben látható üzenet</string>
+    <string name="unreadable_message">Nem visszafejthető üzenet</string>
     <string name="chat_changed">Változás a csevegésben</string>
 
     <string name="event_created">%1$s létrehozta a csoportot</string>

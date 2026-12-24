@@ -2,6 +2,7 @@ package hu.xtn.nova.protocol.chat
 
 import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
+import hu.xtn.nova.protocol.wire.acceptedAt
 import hu.xtn.nova.protocol.wire.frame
 
 /** The reactions that every Viber client offers, the purple heart first. */
@@ -125,7 +126,7 @@ class IncomingGroupReaction(
             val memberId = string()
             val flags = u32()
             val isSet = u8() != 0
-            val timeMs = time()
+            val timeMs = acceptedAt(token, time())
             u32OrDefault() // kind of action
             val code = u32OrDefault().toInt()
             val previousCode = u32OrDefault().toInt()

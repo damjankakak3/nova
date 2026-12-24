@@ -1,6 +1,8 @@
 package hu.xtn.nova.media
 
 import android.content.Context
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
@@ -18,6 +20,10 @@ class VoiceRecorder(private val context: Context, private val files: MediaFiles)
         val durationMs get() = SystemClock.elapsedRealtime() - startedAt
     }
 
+    private val audio = context.getSystemService(AudioManager::class.java)
+
+    /** Stops music, which would be heard in the recording. */
+    private val silence = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE).build()
     private var session: Session? = null
 
     /** Records as long as this is collected, and emits the loudness from 0 to 100 a few times a second. Then [finish] or [discard]. */
@@ -61,6 +67,7 @@ class VoiceRecorder(private val context: Context, private val files: MediaFiles)
         recorder.setAudioEncodingBitRate(64_000)
         recorder.setOutputFile(files[name].path)
         recorder.prepare()
+        audio.requestAudioFocus(silence)
         recorder.start()
         return Session(recorder, name, SystemClock.elapsedRealtime())
     }
@@ -72,6 +79,7 @@ class VoiceRecorder(private val context: Context, private val files: MediaFiles)
         false // stopped before anything was recorded
     } finally {
         session.recorder.release()
+        audio.abandonAudioFocusRequest(silence)
     }
 
     companion object {

@@ -61,12 +61,16 @@ data class Settings(
 
 class SettingsStore(context: Context) {
     private val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val _settings = MutableStateFlow(
         preferences.getString(KEY, null)?.let { json.decodeFromString<Settings>(it) } ?: Settings(),
     )
 
     val settings: StateFlow<Settings> = _settings.asStateFlow()
+
+    fun encode(): ByteArray = json.encodeToString(settings.value).toByteArray()
+
+    fun restore(encoded: ByteArray) = update { json.decodeFromString(String(encoded)) }
 
     fun update(change: (Settings) -> Settings) {
         val updated = change(_settings.value)

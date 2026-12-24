@@ -75,29 +75,6 @@ class LookupReply(
     }
 }
 
-/** Asks for the encrypted ids of these members. Answered by [EncryptedMemberIds]. */
-fun encryptedMemberIdsQuery(memberIds: List<String>, sequence: Long): Frame {
-    require(memberIds.size in 1..MAX_PEOPLE_PER_LOOKUP)
-    return frame(536) {
-        u32(sequence)
-        list(memberIds) { string(it) }
-    }
-}
-
-class EncryptedMemberIds(val sequence: Long, val isAccepted: Boolean, val byMemberId: Map<String, String>) {
-    companion object {
-        const val TYPE = 537
-
-        fun read(body: ByteArray) = with(ByteReader(body)) {
-            EncryptedMemberIds(
-                sequence = u32(),
-                isAccepted = u32() == 0L,
-                byMemberId = list(4) { string() to string() }.toMap(),
-            )
-        }
-    }
-}
-
 private const val ENCRYPTED_MEMBER_ID = 2L
 private const val PHOTO = 3L
 private const val SENDER_NAME = 4L

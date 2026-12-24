@@ -79,7 +79,10 @@ import kotlin.coroutines.resume
 @Composable
 fun AttachmentSheet(
     isGroup: Boolean,
+    /** Photos and videos, which are made smaller. */
     onPicked: (List<Uri>, caption: String) -> Unit,
+    /** What is to be sent as it is. */
+    onFiles: (List<Uri>) -> Unit,
     onContent: (MessageContent) -> Unit,
     onVideoNote: () -> Unit,
     onError: (message: Int) -> Unit,
@@ -93,7 +96,7 @@ fun AttachmentSheet(
 
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { pictures = it }
     val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
-        if (it.isNotEmpty()) onPicked(it, "")
+        if (it.isNotEmpty()) onFiles(it)
         onDismiss()
     }
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { if (it) pictures = listOfNotNull(captured) }

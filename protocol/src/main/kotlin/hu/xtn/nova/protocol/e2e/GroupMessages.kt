@@ -6,6 +6,7 @@ import hu.xtn.nova.protocol.crypto.Sealed
 import hu.xtn.nova.protocol.crypto.randomBytes
 import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
+import hu.xtn.nova.protocol.wire.acceptedAt
 import hu.xtn.nova.protocol.wire.frame
 import hu.xtn.nova.protocol.wire.requireSendable
 
@@ -105,7 +106,7 @@ class IncomingGroupMessage(
             skip(4) // sender's sequence
             val token = u64()
             val groupId = u64()
-            val sentAtMs = u64()
+            val sentAtMs = acceptedAt(token, time())
             val envelope = WireContent(mediaType = u8(), downloadId = string(), bucket = string())
             val senderName = string()
             skip(8) // server time

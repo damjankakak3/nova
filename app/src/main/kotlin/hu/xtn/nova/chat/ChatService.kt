@@ -85,7 +85,7 @@ class ChatService(private val database: NovaDatabase) {
     suspend fun edit(message: Message, text: String, mentions: List<Mention> = emptyList()) = database.withTransaction {
         val token = message.token ?: return@withTransaction
         val content = message.content.withText(ChatAction.Edit(token, text, mentions))
-        messages.update(message.copy(content = content, text = content.plainText(), editedAt = System.currentTimeMillis()))
+        messages.update(message.withContent(content).copy(editedAt = System.currentTimeMillis()))
         outbox.add(OutboxEntry(chatId = message.chatId, action = PendingAction.Edit(token, text, mentions)))
     }
 

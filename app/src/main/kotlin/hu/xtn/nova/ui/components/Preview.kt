@@ -36,6 +36,7 @@ fun MessageContent.preview(context: Context): String {
         is MessageContent.Call -> context.getString(if (isVideo) R.string.video_call else R.string.voice_call)
         is MessageContent.Event -> context.getString(R.string.chat_changed)
         is MessageContent.Unsupported -> or(text, R.string.unsupported_message)
+        MessageContent.Unreadable -> context.getString(R.string.unreadable_message)
     }
 }
 

@@ -58,6 +58,7 @@ import hu.xtn.nova.R
 import hu.xtn.nova.account.Country
 import hu.xtn.nova.container
 import hu.xtn.nova.protocol.account.CodeChannel
+import hu.xtn.nova.ui.components.TextDialog
 import kotlinx.coroutines.delay
 
 @Composable
@@ -84,7 +85,7 @@ private fun PhoneStep(state: SignInState, viewModel: SignInViewModel) {
     val context = LocalContext.current
     var isChoosingCountry by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
-        if (file != null) viewModel.importSession(context, file)
+        if (file != null) viewModel.open(context, file)
     }
     Text(stringResource(R.string.sign_in), style = MaterialTheme.typography.headlineMedium)
     Text(
@@ -110,7 +111,7 @@ private fun PhoneStep(state: SignInState, viewModel: SignInViewModel) {
             Modifier.weight(1f),
             enabled = !state.isBusy,
             label = { Text(stringResource(R.string.phone_number)) },
-            isError = state.error != null,
+            isError = state.error != null && state.phone.isNotEmpty(),
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions { if (state.canContinue) viewModel.requestCode() },
@@ -119,7 +120,13 @@ private fun PhoneStep(state: SignInState, viewModel: SignInViewModel) {
     ErrorText(state)
     ContinueButton(state) { viewModel.requestCode() }
     TextButton({ picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !state.isBusy) {
-        Text(stringResource(R.string.import_session))
+        Text(stringResource(R.string.open_backup))
+    }
+    state.backup?.let { file ->
+        TextDialog(
+            stringResource(R.string.password), stringResource(R.string.open),
+            onConfirm = { viewModel.restore(context, file, it) }, onDismiss = viewModel::forgetBackup, keyboard = KeyboardType.Password,
+        )
     }
     if (isChoosingCountry) CountrySheet(onSelect = viewModel::setCountry, onDismiss = { isChoosingCountry = false })
 }

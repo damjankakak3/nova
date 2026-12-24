@@ -33,7 +33,7 @@ import hu.xtn.nova.ui.components.Avatar
 /** Asks which chats something should be sent to. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatPicker(onPicked: (chatIds: List<Long>) -> Unit, onDismiss: () -> Unit) {
+fun ChatPicker(onPicked: (chatIds: List<Long>) -> Unit, onDismiss: () -> Unit, onlyGroups: Boolean = false) {
     val session = LocalSession.current
     val chats by remember { session.database.chats().observeSummaries() }.collectAsStateWithLifecycle(emptyList())
     var query by remember { mutableStateOf("") }
@@ -50,7 +50,7 @@ fun ChatPicker(onPicked: (chatIds: List<Long>) -> Unit, onDismiss: () -> Unit) {
             Button({ onDismiss(); onPicked(picked.toList()) }, enabled = picked.isNotEmpty()) { Text(stringResource(R.string.send)) }
         }
         LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
-            items(chats.filter { it.chat.isMember }, key = { it.chat.id }) { summary ->
+            items(chats.filter { it.chat.isMember && (it.chat.isGroup || !onlyGroups) }, key = { it.chat.id }) { summary ->
                 val title = summary.title()
                 if (!title.contains(query, ignoreCase = true)) return@items
                 val id = summary.chat.id

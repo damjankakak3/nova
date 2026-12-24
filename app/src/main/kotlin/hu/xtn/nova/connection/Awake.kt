@@ -11,10 +11,10 @@ class Awake(context: Context) {
     /** Long enough to deal with something that has just arrived. */
     fun forAMoment() = moment.acquire(MOMENT_MS)
 
-    /** Until [work] has ended, within reason. */
-    suspend fun <T> during(work: suspend () -> T): T {
+    /** Until [work] has ended, but no longer than [atMostMs]. */
+    suspend fun <T> during(atMostMs: Long = 30 * 60_000L, work: suspend () -> T): T {
         val lock = lock()
-        lock.acquire(LONGEST_MS)
+        lock.acquire(atMostMs)
         try {
             return work()
         } finally {
@@ -26,6 +26,5 @@ class Awake(context: Context) {
 
     private companion object {
         const val MOMENT_MS = 5_000L
-        const val LONGEST_MS = 30 * 60_000L
     }
 }

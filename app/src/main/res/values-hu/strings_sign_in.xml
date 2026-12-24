@@ -5,7 +5,10 @@
     <string name="country">Ország</string>
     <string name="phone_number">Szám</string>
     <string name="next">Tovább</string>
-    <string name="import_session">Munkamenetfájl importálása</string>
+    <string name="open_backup">Mentés vagy munkamenetfájl megnyitása</string>
+    <string name="password">Jelszó</string>
+    <string name="open">Megnyitás</string>
+    <string name="wrong_password">Hibás jelszó</string>
     <string name="code">Kód</string>
     <string name="code_by_sms">6 jegyű kód az SMS-ből</string>
     <string name="code_by_call">A hívó szám utolsó 4 jegye</string>

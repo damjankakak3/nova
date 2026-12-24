@@ -104,4 +104,9 @@
         <item quantity="one">%1$d device</item>
         <item quantity="other">%1$d devices</item>
     </plurals>
+    <string name="backup">Backup</string>
+    <string name="backup_media">Photos, videos and files</string>
+    <string name="save_backup">Save backup</string>
+    <string name="backup_failed">Backup failed</string>
+    <string name="new_password">Password, at least 8 characters</string>
 </resources>

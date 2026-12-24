@@ -12,6 +12,11 @@ fun resendRequest(senderId: String, token: Long, sequence: Long): Frame = frame(
     list(listOf(token)) { bytes(buildBytes { u64(it) }) }
 }
 
+/** The server's answer to a [resendRequest]. */
+object ResendRequested {
+    const val TYPE = 846
+}
+
 /**
  * [memberId] could not decrypt these messages of this account. Confirm it with [resendAck], then send them again
  * as [Resent] messages.

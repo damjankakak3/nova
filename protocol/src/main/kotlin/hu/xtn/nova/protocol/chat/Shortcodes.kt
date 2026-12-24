@@ -2,9 +2,11 @@ package hu.xtn.nova.protocol.chat
 
 /** Emoji that Viber sends as words in brackets, such as "(smiley)", because they are older than those of Unicode. */
 internal object Shortcodes {
+    /** The full path, as the name of this class is another one in a release build. */
+    private const val FILE = "/hu/xtn/nova/protocol/chat/shortcodes.txt"
     private val WORD = Regex("""\((\S{1,20}?)\)""")
     private val emoji: Map<String, String> by lazy {
-        checkNotNull(javaClass.getResourceAsStream("shortcodes.txt")).bufferedReader().useLines { lines ->
+        checkNotNull(javaClass.getResourceAsStream(FILE)).bufferedReader().useLines { lines ->
             lines.filter(String::isNotBlank).associate { it.substringBefore(' ') to it.substringAfter(' ') }
         }
     }

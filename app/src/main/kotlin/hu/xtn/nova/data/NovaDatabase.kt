@@ -18,11 +18,13 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.Quote
+import java.io.File
+import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @Database(
-    version = 2,
+    version = 3,
     entities = [
         Chat::class, Message::class, Reaction::class, Contact::class, GroupMember::class, OutboxEntry::class,
         StoredPreKey::class, PeerIdentity::class, StoredSession::class, StoredGroupKey::class, Counter::class,
@@ -43,11 +45,13 @@ abstract class NovaDatabase : RoomDatabase() {
         private const val FILE = "nova.db"
 
         fun open(context: Context): NovaDatabase = Room.databaseBuilder(context, NovaDatabase::class.java, FILE)
-            .addMigrations(From1To2)
+            .addMigrations(From1To2, From2To3)
             .build()
 
-        fun size(context: Context): Long =
-            listOf(FILE, "$FILE-wal").sumOf { context.getDatabasePath(it).length() }
+        /** The database and the log of its latest changes. */
+        fun files(context: Context): List<File> = listOf(FILE, "$FILE-wal").map(context::getDatabasePath)
+
+        fun size(context: Context): Long = files(context).sumOf(File::length)
 
         /** Removes everything that belonged to the account. The database must be closed. */
         fun delete(context: Context) {
@@ -66,6 +70,12 @@ private object From1To2 : Migration(1, 2) {
     }
 }
 
+private object From2To3 : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE peer_sessions ADD COLUMN startToken INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 /** A number that has to survive restarts. */
 @Entity(tableName = "counters")
 class Counter(@PrimaryKey val name: String, val value: Long)
@@ -75,8 +85,14 @@ interface CounterDao {
     @Query("SELECT value FROM counters WHERE name = :name")
     suspend fun get(name: String): Long?
 
+    @Query("SELECT value FROM counters WHERE name = :name")
+    fun observe(name: String): Flow<Long?>
+
     @Upsert
     suspend fun put(counter: Counter)
+
+    @Query("DELETE FROM counters WHERE name = :name")
+    suspend fun remove(name: String)
 
     @Transaction
     suspend fun increment(name: String): Long = ((get(name) ?: 0) + 1).also { put(Counter(name, it)) }
@@ -94,6 +110,9 @@ interface ReceivedTokenDao {
     /** Returns -1 when the token is known. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(token: ReceivedToken): Long
+
+    @Query("SELECT EXISTS(SELECT 1 FROM received_tokens WHERE token = :token)")
+    suspend fun contains(token: Long): Boolean
 
     @Query("DELETE FROM received_tokens WHERE receivedAt < :before")
     suspend fun prune(before: Long)

@@ -35,7 +35,12 @@ class Account(
 ) {
     val memberId: String get() = credentials.memberId
 
+    /** Everything about the account, with its secret keys. */
+    fun encode(): ByteArray = Json.encodeToString(toStored()).toByteArray()
+
     companion object {
+        fun decode(encoded: ByteArray): Account = Json.decodeFromString<StoredAccount>(String(encoded)).toAccount()
+
         /** An account that this phone has just been registered for, or that was moved to it with its [keys]. */
         fun create(credentials: DeviceCredentials, country: String, keys: DeviceKeys = DeviceKeys.generate()) = Account(
             credentials,
@@ -62,7 +67,7 @@ class AccountStore(context: Context) {
 
     fun save(account: Account) {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, keystoreKey()) }
-        val sealed = cipher.iv + cipher.doFinal(Json.encodeToString(account.toStored()).toByteArray())
+        val sealed = cipher.iv + cipher.doFinal(account.encode())
         val output = file.startWrite()
         output.write(sealed)
         file.finishWrite(output)
@@ -79,8 +84,7 @@ class AccountStore(context: Context) {
         val sealed = file.readFully()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, keystoreKey(), GCMParameterSpec(128, sealed, 0, IV_SIZE))
-        val stored = cipher.doFinal(sealed, IV_SIZE, sealed.size - IV_SIZE)
-        return Json.decodeFromString<StoredAccount>(String(stored)).toAccount()
+        return Account.decode(cipher.doFinal(sealed, IV_SIZE, sealed.size - IV_SIZE))
     }
 
     private fun keystoreKey(): SecretKey {

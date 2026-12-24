@@ -10,7 +10,6 @@ import hu.xtn.nova.data.MessageStatus
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.OutboxEntry
 import hu.xtn.nova.data.PendingAction
-import hu.xtn.nova.group.GroupRequestRefused
 import hu.xtn.nova.group.GroupService
 import hu.xtn.nova.protocol.chat.DeletionReply
 import hu.xtn.nova.protocol.chat.EventKind
@@ -35,6 +34,7 @@ import hu.xtn.nova.protocol.e2e.OutgoingGroupMessage
 import hu.xtn.nova.protocol.e2e.SendReply
 import hu.xtn.nova.protocol.e2e.sendReplyAck
 import hu.xtn.nova.protocol.wire.Frame
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -97,12 +97,10 @@ class Outbox(
             } catch (failure: IOException) {
                 Log.i("Nova", "sending is put off", failure)
                 delay(RETRY_DELAY_MS)
-            } catch (failure: GroupRequestRefused) {
-                refuse(entry, failure.toString())
-            } catch (failure: PeerUnreachable) {
-                refuse(entry, failure.toString())
-            } catch (failure: IllegalArgumentException) {
-                refuse(entry, failure.toString())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                refuse(entry, failure.toString()) // it would fail again, and hold up everything after it
             }
         }
     }
@@ -162,6 +160,7 @@ class Outbox(
         }.let { SendReply.read(it.body) }
 
         val hasOldKeys = reply.needsNewKeys && !(chat.isGroup && reply.isAccepted)
+        if (hasOldKeys) Log.i("Nova", "the server wants newer keys: ${reply.outcome}")
         when {
             hasOldKeys && renewed.tryUse(entry.id) -> {
                 if (chat.isGroup) {
@@ -174,7 +173,7 @@ class Outbox(
                 outbox.setPacket(entry.id, sequence = 0, packetType = null, packet = null)
             }
             reply.isAccepted -> complete(entry, reply.token)
-            else -> refuse(entry, reply.failure)
+            else -> refuse(entry, reply.outcome)
         }
         if (reply.token != 0L) client.send(sendReplyAck(udid, reply.token))
     }
@@ -246,6 +245,7 @@ class Outbox(
                 val options = poll.options.mapIndexed { index, option -> if (index == action.index) option.copy(token = token) else option }
                 messages.update(message.copy(content = poll.copy(options = options)))
             }
+            is PendingAction.Resend -> messages.find(action.messageId)?.token?.let { messageStore.addCopy(copy = token, original = it) }
             is PendingAction.Delete -> messageStore.delete(entry.chatId, action.token)
             is PendingAction.SetTimer -> chats.find(entry.chatId)?.let { chat ->
                 val event = MessageContent.Event(EventKind.TIMER_CHANGED, value = "${action.seconds}")

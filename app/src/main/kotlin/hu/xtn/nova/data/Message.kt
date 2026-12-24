@@ -22,7 +22,7 @@ enum class MessageStatus { RECEIVED, QUEUED, SENT, DELIVERED, READ, FAILED }
 
 /** The kind of a message's content, for queries. */
 enum class MessageType {
-    TEXT, PHOTO, VIDEO, VIDEO_NOTE, VOICE, FILE, GIF, STICKER, LOCATION, CONTACT, POLL, CALL, EVENT, UNSUPPORTED;
+    TEXT, PHOTO, VIDEO, VIDEO_NOTE, VOICE, FILE, GIF, STICKER, LOCATION, CONTACT, POLL, CALL, EVENT, UNSUPPORTED, UNREADABLE;
 
     companion object {
         fun of(content: MessageContent): MessageType = when (content) {
@@ -40,6 +40,7 @@ enum class MessageType {
             is MessageContent.Call -> CALL
             is MessageContent.Event -> EVENT
             is MessageContent.Unsupported -> UNSUPPORTED
+            MessageContent.Unreadable -> UNREADABLE
         }
     }
 }
@@ -79,7 +80,11 @@ data class Message(
     /** The small JPEG that came with the message. */
     val thumbnail: ByteArray? = null,
 ) {
-    val isOutgoing: Boolean get() = senderId == null
+    /** Whether it can be answered with a quote of it. */
+    val isQuotable: Boolean
+        get() = token != null && !isDeleted && content !is MessageContent.Call && content != MessageContent.Unreadable
+
+    fun withContent(content: MessageContent) = copy(content = content, type = MessageType.of(content), text = content.plainText())
 
     override fun equals(other: Any?) = other is Message && id == other.id && token == other.token &&
         content == other.content && quote == other.quote && status == other.status && editedAt == other.editedAt &&
@@ -175,6 +180,10 @@ interface MessageDao {
     suspend fun unread(chatId: Long, limit: Int): List<MessageItem>
 
     /** Oldest first. */
+    @Query("SELECT id FROM messages WHERE chatId = :chatId AND senderId IS NOT NULL AND token > :after ORDER BY sentAt, id")
+    suspend fun idsReceivedAfter(chatId: Long, after: Long): List<Long>
+
+    /** Oldest first. */
     @Query(
         """
         SELECT messages.*, COALESCE(NULLIF(contacts.savedName, ''), contacts.name) AS senderName, contacts.photoId AS senderPhotoId
@@ -210,6 +219,9 @@ interface MessageDao {
 
     @Query("UPDATE messages SET status = :status WHERE id = :id")
     suspend fun setStatus(id: Long, status: MessageStatus)
+
+    @Query("UPDATE messages SET status = 'FAILED' WHERE status = 'QUEUED'")
+    suspend fun giveUpQueued()
 
     /** A receipt covers everything sent before it. Statuses only move forward. */
     @Query(

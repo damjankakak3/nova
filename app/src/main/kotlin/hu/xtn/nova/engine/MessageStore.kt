@@ -11,6 +11,7 @@ import hu.xtn.nova.data.SettingsStore
 import hu.xtn.nova.data.plainText
 import hu.xtn.nova.protocol.chat.ChatAction
 import hu.xtn.nova.protocol.chat.MessageContent
+import java.util.concurrent.ConcurrentHashMap
 
 /** Who did something in a chat, and when. */
 data class Origin(
@@ -30,6 +31,9 @@ class MessageStore(database: NovaDatabase, private val settings: SettingsStore) 
     private val messages = database.messages()
     private val receivedTokens = database.receivedTokens()
 
+    /** Not stored: messages are sent again when someone asks for them, and the receipts follow at once. */
+    private val copies = ConcurrentHashMap<Long, Long>()
+
     /** Returns the message if [action] added a new one. */
     suspend fun apply(chat: Chat, action: ChatAction, origin: Origin): Message? = when {
         chat.memberId != null && origin.senderId != null && contacts.find(chat.memberId)?.isBlocked == true -> null
@@ -41,12 +45,25 @@ class MessageStore(database: NovaDatabase, private val settings: SettingsStore) 
         is ChatAction.Resent -> {
             // The original will be delivered again until it is confirmed, but it stays unreadable.
             receivedTokens.add(ReceivedToken(action.originalToken, System.currentTimeMillis()))
-            add(chat, action.message, origin.copy(token = action.originalToken, sentAt = action.sentAtMs))
+            if (action.action !is ChatAction.NewMessage) forgetUnreadable(chat.id, action.originalToken)
+            applyWanted(chat, action.action, origin.copy(token = action.originalToken, sentAt = action.sentAtMs))
         }
         is ChatAction.Edit -> null.also { edit(chat, action, origin) }
         is ChatAction.React -> null.also { react(chat.id, action.token, action.emoji, origin) }
         is ChatAction.PollOptionPosted -> null.also { addPollOption(chat.id, origin.token ?: 0, action.text) }
     }
+
+    /** What could not be read turned out to be no message of its own. */
+    private suspend fun forgetUnreadable(chatId: Long, token: Long) {
+        messages.findByToken(chatId, token)?.takeIf { it.content == MessageContent.Unreadable }?.let { messages.delete(listOf(it.id)) }
+    }
+
+    /** Remembers that the message [original] was sent again as [copy], which the receipts will be about. */
+    fun addCopy(copy: Long, original: Long) {
+        copies[copy] = original
+    }
+
+    fun originalOf(token: Long): Long = copies[token] ?: token
 
     suspend fun react(chatId: Long, token: Long, emoji: String?, origin: Origin) {
         val memberId = origin.senderId.orEmpty()
@@ -64,8 +81,8 @@ class MessageStore(database: NovaDatabase, private val settings: SettingsStore) 
         val message = messages.findByToken(chatId, token) ?: return
         if (message.senderId != null && settings.settings.value.keepsDeletedMessages) return messages.update(message.copy(isRetracted = true))
         messages.update(
-            message.copy(
-                content = MessageContent.Text(""), text = "", quote = null, isDeleted = true, localFile = null, thumbnail = null,
+            message.withContent(MessageContent.Text("")).copy(
+                quote = null, isDeleted = true, localFile = null, thumbnail = null,
             ),
         )
     }
@@ -107,7 +124,7 @@ class MessageStore(database: NovaDatabase, private val settings: SettingsStore) 
             thumbnail = origin.thumbnail?.takeIf { it.isNotEmpty() },
         )
         val id = messages.insert(message)
-        if (id < 0) return null
+        if (id < 0) return fillIn(message)
         chats.touch(chat.id, origin.sentAt)
         // Answering from another device means that everything before has been read there.
         if (origin.senderId == null) chats.markRead(chat.id, origin.token ?: 0)
@@ -118,7 +135,14 @@ class MessageStore(database: NovaDatabase, private val settings: SettingsStore) 
         val message = messages.findByToken(chat.id, action.token) ?: return
         if (message.senderId != origin.senderId || message.isDeleted) return
         val content = message.content.withText(action)
-        messages.update(message.copy(content = content, text = content.plainText(), editedAt = origin.sentAt))
+        messages.update(message.withContent(content).copy(editedAt = origin.sentAt))
+    }
+
+    /** What could not be read at first may be readable when it arrives again. */
+    private suspend fun fillIn(message: Message): Message? {
+        val known = message.token?.let { messages.findByToken(message.chatId, it) } ?: return null
+        if (known.content != MessageContent.Unreadable || message.content == MessageContent.Unreadable) return null
+        return message.copy(id = known.id).also { messages.update(it) }
     }
 }
 

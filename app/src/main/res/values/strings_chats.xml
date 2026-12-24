@@ -44,6 +44,7 @@
     <string name="video_call">Video call</string>
     <string name="deleted_message">Deleted message</string>
     <string name="unsupported_message">Message only shown by Viber</string>
+    <string name="unreadable_message">Message that cannot be decrypted</string>
     <string name="chat_changed">Chat details changed</string>
 
     <string name="event_created">%1$s created the group</string>

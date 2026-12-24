@@ -72,10 +72,6 @@ fun renameGroup(udid: ByteArray, groupId: Long, revision: Long, name: SealedGrou
         u8(0) // not a public account
     }
 
-/** Sets the picture of a group to an uploaded file. */
-fun changeGroupIcon(udid: ByteArray, groupId: Long, revision: Long, objectId: Long, sequence: Long): Frame =
-    changeAttributes(udid, groupId, revision, GroupAttributes.CHANGED_ICON, sequence) { groupAttributes(objectId) }
-
 private fun changeAttributes(
     udid: ByteArray,
     groupId: Long,

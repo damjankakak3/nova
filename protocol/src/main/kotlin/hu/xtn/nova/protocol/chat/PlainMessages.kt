@@ -2,6 +2,7 @@ package hu.xtn.nova.protocol.chat
 
 import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
+import hu.xtn.nova.protocol.wire.acceptedAt
 import hu.xtn.nova.protocol.wire.frame
 import hu.xtn.nova.protocol.wire.requireSendable
 
@@ -25,7 +26,7 @@ class PlainDirectMessage(
             skip(20) // udid
             val token = u64()
             val text = string()
-            val sentAtMs = time()
+            val sentAtMs = acceptedAt(token, time())
             val flags = u32()
             u32OrDefault() // sender's sequence
             val longitude = u32OrDefault().toInt()
@@ -74,7 +75,7 @@ class PlainGroupMessage(
             val token = u64()
             val senderId = string()
             val text = string()
-            val sentAtMs = time()
+            val sentAtMs = acceptedAt(token, time())
             val flags = u32()
             u32() // sender's sequence
             val senderName = string()

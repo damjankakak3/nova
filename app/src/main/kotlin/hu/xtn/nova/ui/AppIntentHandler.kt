@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import hu.xtn.nova.AccountSession
 import hu.xtn.nova.R
+import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.ui.chats.ChatPicker
 import hu.xtn.nova.ui.navigation.ChatsRoute
 import hu.xtn.nova.ui.navigation.ConversationRoute
@@ -46,16 +47,18 @@ fun AppIntentHandler(intent: AppIntent?, navController: NavController, onHandled
 }
 
 private suspend fun AccountSession.share(shared: AppIntent.Share, chatIds: List<Long>) {
-    for (chatId in chatIds) {
-        if (shared.files.isEmpty()) chats.sendText(chatId, shared.text)
-        shared.files.forEachIndexed { index, file ->
-            try {
-                chats.send(chatId, preparer.prepare(file, if (index == 0) shared.text else ""))
-            } catch (failure: IOException) {
-                Log.w("Nova", "a shared file cannot be read", failure)
-            }
+    var text = shared.text
+    for (file in shared.files) {
+        val attachment = try {
+            preparer.prepare(file, caption = text)
+        } catch (failure: IOException) {
+            Log.w("Nova", "a shared file cannot be read", failure)
+            continue
         }
+        if (attachment.content is MessageContent.Photo || attachment.content is MessageContent.Video) text = ""
+        chatIds.forEach { chats.send(it, attachment) }
     }
+    if (text.isNotEmpty()) chatIds.forEach { chats.sendText(it, text) }
 }
 
 @Composable

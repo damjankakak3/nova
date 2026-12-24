@@ -1,11 +1,13 @@
 package hu.xtn.nova.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Update
 import androidx.room.Upsert
 import hu.xtn.nova.protocol.crypto.KeyPair
 import hu.xtn.nova.protocol.e2e.PreKey
@@ -38,7 +40,16 @@ class PeerIdentity(
 
 /** An encrypted session with one device of a member. */
 @Entity(tableName = "peer_sessions", primaryKeys = ["memberId", "sessionId"])
-class StoredSession(val memberId: String, val sessionId: Long, val state: ByteArray)
+class StoredSession(
+    val memberId: String,
+    val sessionId: Long,
+    val state: ByteArray,
+    /** The token of the message that started it. All messages encrypted in the session have a higher one. */
+    @ColumnInfo(defaultValue = "0") val startToken: Long,
+)
+
+/** The part of a [StoredSession] that changes with every message. */
+class SessionState(val memberId: String, val sessionId: Long, val state: ByteArray)
 
 @Entity(tableName = "group_keys")
 class StoredGroupKey(@PrimaryKey val groupId: Long, val state: ByteArray)
@@ -81,8 +92,17 @@ interface KeyDao {
     @Upsert
     suspend fun putSessions(sessions: List<StoredSession>)
 
+    @Update(entity = StoredSession::class)
+    suspend fun updateSessions(states: List<SessionState>)
+
+    @Query("DELETE FROM peer_sessions WHERE memberId = :memberId AND sessionId = :sessionId AND startToken < :token")
+    suspend fun deleteSessionStartedBefore(token: Long, memberId: String, sessionId: Long)
+
     @Query("DELETE FROM peer_sessions WHERE memberId = :memberId AND sessionId IN (:sessionIds)")
     suspend fun deleteSessions(memberId: String, sessionIds: List<Long>)
+
+    @Query("DELETE FROM peer_sessions")
+    suspend fun deleteAllSessions()
 
     @Query("SELECT * FROM group_keys WHERE groupId = :groupId")
     suspend fun groupKey(groupId: Long): StoredGroupKey?

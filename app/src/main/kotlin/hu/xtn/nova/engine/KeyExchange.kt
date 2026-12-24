@@ -1,10 +1,13 @@
 package hu.xtn.nova.engine
 
+import android.util.Log
 import androidx.room.withTransaction
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.contact.ContactService
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.PeerIdentity
+import hu.xtn.nova.data.ReceivedToken
+import hu.xtn.nova.data.SessionState
 import hu.xtn.nova.data.StoredPreKey
 import hu.xtn.nova.data.StoredSession
 import hu.xtn.nova.data.toHex
@@ -39,6 +42,7 @@ class KeyExchange(
     private val scope: CoroutineScope,
 ) {
     private val keys = database.keys()
+    private val receivedTokens = database.receivedTokens()
     private val refreshing = ConcurrentHashMap<String, Mutex>()
     private val repairs = Cooldown(60_000)
 
@@ -47,6 +51,7 @@ class KeyExchange(
         client.on(IncomingSession.TYPE) { body ->
             val incoming = IncomingSession.read(body)
             val accepted = accept(incoming)
+            Log.i("Nova", "a peer started a session: ${if (accepted) "taken up" else "its key is gone"}")
             client.send(incomingSessionAck(incoming.token, accepted))
             if (!accepted) repair(contacts.resolve(incoming.memberId))
         }
@@ -69,37 +74,57 @@ class KeyExchange(
         if (!peer.isFound) throw PeerUnreachable(memberId)
 
         val started = peer.offers.map { PeerSession.initiate(account.keys.identity, peer.identityKey, it) }
+        var startToken = 0L
         if (started.isNotEmpty()) {
             val sequence = client.nextSequence()
             val start = startSessions(memberId, sequence, account.keys.identity.public, started.map { it.start })
             val answer = client.request(start) {
                 it.type == SessionsStarted.TYPE && SessionsStarted.read(it.body).sequence == sequence
             }
-            if (!SessionsStarted.read(answer.body).isAccepted) throw IOException("sessions with a peer were refused")
+            val outcome = SessionsStarted.read(answer.body)
+            if (!outcome.isAccepted) throw IOException("sessions with a peer were refused")
+            startToken = outcome.token
         }
         database.withTransaction {
             updateIdentity(memberId, peer.identityKey)
             keys.deleteSessions(memberId, peer.removedSessionIds)
-            store(memberId, started.map { it.session })
+            keys.putSessions(started.map { StoredSession(memberId, it.session.id, it.session.encode(), startToken) })
         }
+        Log.i("Nova", "sessions with a peer: ${started.size} started, ${peer.removedSessionIds.size} removed")
     }
 
     /** Stores sessions that have moved on. Call it in the transaction that uses their result. */
     suspend fun store(memberId: String, sessions: List<PeerSession>) =
-        keys.putSessions(sessions.map { StoredSession(memberId, it.id, it.encode()) })
+        keys.updateSessions(sessions.map { SessionState(memberId, it.id, it.encode()) })
 
-    /** Renews the sessions with a peer whose messages cannot be read, at most once a minute. */
-    fun repair(memberId: String) {
-        if (repairs.tryUse(memberId)) scope.launch { runCatchingNetwork { refresh(memberId) } }
+    /**
+     * Makes sure that there are sessions with all devices of [memberId], at most once a minute. If it was the message
+     * [unreadable] in [sessionId] that showed the need for it, that session starts anew, unless it is newer than the
+     * message: then the two devices have repaired it already.
+     */
+    fun repair(memberId: String, sessionId: Long = 0, unreadable: Long = 0) {
+        if (!repairs.tryUse(memberId)) return
+        scope.launch {
+            runCatchingNetwork {
+                keys.deleteSessionStartedBefore(unreadable, memberId, sessionId)
+                refresh(memberId)
+            }
+        }
     }
 
+    /**
+     * Takes up a session, in place of the one there was with the same device: a peer starts anew when it has lost
+     * its keys or cannot read what this device sends. Returns whether that was possible.
+     */
     private suspend fun accept(incoming: IncomingSession): Boolean {
         val memberId = contacts.resolve(incoming.memberId)
         return database.withTransaction {
-            if (keys.session(memberId, incoming.start.sessionId) != null) return@withTransaction true // delivered twice
+            if (receivedTokens.contains(incoming.token)) return@withTransaction true
             val preKey = takePreKey(incoming.start.preKey) ?: return@withTransaction false
+            receivedTokens.add(ReceivedToken(incoming.token, System.currentTimeMillis()))
             updateIdentity(memberId, incoming.identityKey)
-            store(memberId, listOf(PeerSession.accept(account.keys.identity, preKey, incoming.identityKey, incoming.start)))
+            val session = PeerSession.accept(account.keys.identity, preKey, incoming.identityKey, incoming.start)
+            keys.putSessions(listOf(StoredSession(memberId, session.id, session.encode(), incoming.token)))
             true
         }
     }

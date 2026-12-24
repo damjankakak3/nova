@@ -33,13 +33,24 @@ class MediaPreparer(
     private val settings: SettingsStore,
 ) {
 
-    suspend fun prepare(uri: Uri, caption: String = ""): Attachment = withContext(Dispatchers.IO) {
+    suspend fun prepare(uri: Uri, caption: String = ""): Attachment = reading {
         val type = context.contentResolver.getType(uri).orEmpty()
         when {
             type == "image/gif" -> gif(uri)
             type.startsWith("image/") -> photo(uri, caption)
             type.startsWith("video/") -> video(uri, caption) ?: document(uri)
             else -> document(uri)
+        }
+    }
+
+    /** Leaves the file as it is, even if it is a photo. */
+    suspend fun prepareFile(uri: Uri): Attachment = reading { document(uri) }
+
+    private suspend fun reading(prepare: suspend () -> Attachment): Attachment = withContext(Dispatchers.IO) {
+        try {
+            prepare()
+        } catch (failure: SecurityException) {
+            throw IOException("the app that shared the file has taken it back", failure)
         }
     }
 
@@ -118,8 +129,9 @@ class MediaPreparer(
     private companion object {
         const val MAX_GIF_SIDE = 1024
         const val PHOTO_QUALITY = 87
-        const val MAX_DOCUMENT_SIZE = 100L * 1024 * 1024
     }
 }
+
+const val MAX_DOCUMENT_SIZE = 100L * 1024 * 1024
 
 class FileTooLarge : IOException("the file is too large to send")

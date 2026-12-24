@@ -224,6 +224,7 @@ private fun ConversationScreen(route: ConversationRoute, navController: NavContr
         Overlay.Attach -> AttachmentSheet(
             isGroup = state.partner?.chat?.isGroup == true,
             onPicked = viewModel::sendPicked,
+            onFiles = viewModel::sendFiles,
             onContent = viewModel::sendContent,
             onVideoNote = { navController.navigate(VideoNoteRoute(route.chatId)) },
             onError = { scope.launch { snackbar.showSnackbar(context.getString(it)) } },
@@ -259,7 +260,11 @@ private fun ConversationScreen(route: ConversationRoute, navController: NavContr
             onDismiss = close,
         )
         is Overlay.Info -> state.partner?.let { MessageInfoSheet(current.message, it, state.reactions, viewModel::seenBy, close) }
-        is Overlay.Forward -> ChatPicker(onPicked = { viewModel.forward(current.messages, it) }, onDismiss = close)
+        is Overlay.Forward -> ChatPicker(
+            onPicked = { viewModel.forward(current.messages, it) },
+            onDismiss = close,
+            onlyGroups = current.messages.any { it.content is MessageContent.Poll },
+        )
         is Overlay.Delete -> DeleteDialog(current.messages, onDelete = { viewModel.delete(current.messages, it) }, close)
     }
 }
@@ -339,7 +344,7 @@ private fun MessageList(
                         val background by animateColorAsState(
                             if (isMarked) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f) else Color.Transparent, label = "mark",
                         )
-                        val canReply = partner.isReachable && message.token != null && !message.isDeleted && state.selected.isEmpty()
+                        val canReply = partner.isReachable && message.isQuotable && state.selected.isEmpty()
                         SwipeToReply(canReply, { viewModel.reply(message) }, Modifier.background(background)) {
                             MessageBubble(row, partner.chat.isGroup, { authorOf(it, partner, viewModel.ownId) }, actions) { footer ->
                                 val file = remember(message.id, message.localFile) { viewModel.file(message) }

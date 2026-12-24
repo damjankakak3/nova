@@ -36,7 +36,6 @@ import hu.xtn.nova.protocol.group.GroupJoined
 import hu.xtn.nova.protocol.group.GroupMember as MemberOnServer
 import hu.xtn.nova.protocol.group.GroupReply
 import hu.xtn.nova.protocol.group.RecoveredGroups
-import hu.xtn.nova.protocol.group.changeGroupIcon
 import hu.xtn.nova.protocol.group.groupChangeAck
 import hu.xtn.nova.protocol.group.groupInfoQuery
 import hu.xtn.nova.protocol.group.joinGroup
@@ -143,14 +142,6 @@ class GroupService(
     private suspend fun note(chat: Chat, event: EventKind, memberIds: List<String> = emptyList(), name: String = "") =
         messageStore.addEvent(chat, MessageContent.Event(event, memberIds, name), Origin(token = null, senderId = null, System.currentTimeMillis()))
 
-    /** Sets the picture of a group to a file that has been uploaded. */
-    suspend fun changeIcon(chat: Chat, objectId: Long) {
-        val groupId = chat.groupId!!
-        val revision = refresh(groupId).revision
-        request { changeGroupIcon(udid, groupId, revision, objectId, it) }
-        refresh(groupId)
-    }
-
     suspend fun leave(chat: Chat) {
         request { leaveGroup(udid, chat.groupId!!, it) }
         chats.setIsMember(chat.id, false)
@@ -236,6 +227,9 @@ class GroupService(
         if (counters.get(RECOVERED) == null) client.send(recoverGroups(udid))
     }
 
+    /** Has [recover] look for groups once more. */
+    suspend fun forgetRecovery() = counters.remove(RECOVERED)
+
     private suspend fun receive(recovered: RecoveredGroups) {
         contacts.learn(recovered.people.map { Profile(it.memberId, it.name, it.photoId, it.phone, it.encryptedId) })
         for (group in recovered.groups) database.withTransaction {
@@ -274,7 +268,7 @@ class GroupService(
         } catch (failure: DecryptionFailed) {
             // An old key delivered late does no harm. If the current one is outdated, the next message will tell.
             if (groupKeys.find(change.groupId) == null) groupKeys.request(change.groupId)
-            if (actor.isNotEmpty()) keyExchange.repair(actor)
+            if (actor.isNotEmpty()) keyExchange.repair(actor, change.secret?.sessionId ?: 0, change.token)
             refreshLater(change.groupId)
             false
         }

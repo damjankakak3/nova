@@ -1,6 +1,7 @@
 package hu.xtn.nova.ui.conversation
 
 import android.text.format.Formatter
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -111,11 +112,8 @@ fun MessageContentView(
         is MessageContent.SharedContact -> IconContent(null, content.name.ifEmpty { content.phone }, content.phone, footer)
         is MessageContent.Poll -> PollContent(message, content, reactions, actions, footer)
         is MessageContent.Call -> CallContent(message, content, footer)
-        is MessageContent.Unsupported -> Column(Modifier.padding(horizontal = 12.dp, vertical = LocalBubbleSpacing.current.inside.dp)) {
-            if (content.text.isNotBlank()) Text(content.text)
-            Text(stringResource(R.string.unsupported_message), color = MaterialTheme.colorScheme.onSurfaceVariant, fontStyle = FontStyle.Italic)
-            Box(Modifier.align(Alignment.End)) { footer() }
-        }
+        is MessageContent.Unsupported -> MissingContent(content.text, R.string.unsupported_message, footer)
+        MessageContent.Unreadable -> MissingContent("", R.string.unreadable_message, footer)
         is MessageContent.Event -> Unit // shown as a notice
     }
 }
@@ -378,6 +376,15 @@ private fun IconRow(icon: @Composable () -> Unit, title: String, detail: String,
         }
     }
 }
+
+/** Stands in for something that cannot be shown. */
+@Composable
+private fun MissingContent(text: String, @StringRes reason: Int, footer: @Composable () -> Unit) =
+    Column(Modifier.padding(horizontal = 12.dp, vertical = LocalBubbleSpacing.current.inside.dp)) {
+        if (text.isNotBlank()) Text(text)
+        Text(stringResource(reason), color = MaterialTheme.colorScheme.onSurfaceVariant, fontStyle = FontStyle.Italic)
+        Box(Modifier.align(Alignment.End)) { footer() }
+    }
 
 @Composable
 private fun CallContent(message: Message, content: MessageContent.Call, footer: @Composable () -> Unit) {

@@ -86,12 +86,12 @@ class SealedGroupSecret private constructor(
 }
 
 /**
- * The unencrypted attributes of a group, all unset but the icon. An encrypted group's name is never among
+ * The unencrypted attributes of a group, all unset. An encrypted group's name is never among
  * them, because the server must not learn it.
  */
-internal fun ByteWriter.groupAttributes(iconObjectId: Long = 0) {
+internal fun ByteWriter.groupAttributes() {
     string("").string("").string("") // name, filler, uri
-    u64(iconObjectId).u64(0) // icon, background
+    u64(0).u64(0) // icon, background
     string("") // tagline
     u16(0) // tags
     i32(0).i32(0) // location

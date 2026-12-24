@@ -77,13 +77,18 @@ fun startSessions(memberId: String, sequence: Long, identityKey: ByteArray, star
         list32(starts) { it.write(this) }
     }.requireSendable()
 
-class SessionsStarted(val sequence: Long, val status: Long) {
+class SessionsStarted(
+    val sequence: Long,
+    val status: Long,
+    /** Lower than those of all messages sent in the new sessions. */
+    val token: Long,
+) {
     val isAccepted: Boolean get() = status == 0L
 
     companion object {
         const val TYPE = 323
 
-        fun read(body: ByteArray) = with(ByteReader(body)) { SessionsStarted(u32(), u32()) }
+        fun read(body: ByteArray) = with(ByteReader(body)) { SessionsStarted(u32(), u32(), u64OrDefault()) }
     }
 }
 

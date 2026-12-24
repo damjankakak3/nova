@@ -5,6 +5,11 @@ import hu.xtn.nova.protocol.media.FileKind
 /** Makes sense of a received message. Clients of every age are around, so nothing here may fail. */
 fun decodeMessage(wire: WireContent): ChatAction {
     val info = MessageInfo.decode(wire.info)
+    val action = action(wire, info)
+    return info.resent?.let { ChatAction.Resent(it.token, it.sentAtMs, action) } ?: action
+}
+
+private fun action(wire: WireContent, info: MessageInfo): ChatAction {
     val ranges = info.memberMentions.orEmpty() + info.everyoneMentions.orEmpty()
     val (text, mentions) = Shortcodes.replace(wire.text, ranges.mapNotNull { it.toMention(wire.text) })
     if (info.edit != null) return ChatAction.Edit(info.edit.token, text, mentions)
@@ -14,12 +19,11 @@ fun decodeMessage(wire: WireContent): ChatAction {
     }
     if (info.poll?.type == PollInfo.OPTION) return ChatAction.PollOptionPosted(info.poll.quizText ?: wire.text)
 
-    val message = ChatAction.NewMessage(
+    return ChatAction.NewMessage(
         content = ContentReader(wire.copy(text = text), info, mentions).read(),
         quote = info.quote?.toQuote(),
         isForwarded = info.forward?.label?.let { it.isEnabled && it.wasReceived } == true,
     )
-    return info.resent?.let { ChatAction.Resent(it.token, it.sentAtMs, message) } ?: message
 }
 
 private fun TextRange.toMention(text: String): Mention? {

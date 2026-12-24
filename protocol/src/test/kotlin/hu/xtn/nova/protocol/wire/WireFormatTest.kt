@@ -37,6 +37,21 @@ class WireFormatTest {
     }
 
     @Test
+    fun `a message delivered late keeps the time it was sent at`() {
+        val sentAt = 1_798_040_892_123
+        val token = ((sentAt - 0x4400000000) shl 22) + 17
+        assertEquals(sentAt, acceptedAt(token, statedMs = sentAt + 17 * 60 * 60_000))
+        assertEquals(sentAt, acceptedAt(token, statedMs = sentAt))
+    }
+
+    @Test
+    fun `a token without a sensible time changes nothing`() {
+        assertEquals(1_798_040_892_123, acceptedAt(token = 12345, statedMs = 1_798_040_892_123))
+        assertEquals(1_798_040_892_123, acceptedAt(token = -1, statedMs = 1_798_040_892_123))
+        assertEquals(0, acceptedAt(token = 12345, statedMs = 0))
+    }
+
+    @Test
     fun `a corrupt count is rejected before anything is read`() {
         val reader = ByteReader(buildBytes { u32(0xffffffff).u32(1) })
         assertFailsWith<MalformedMessage> { reader.list32(4) { u32() } }

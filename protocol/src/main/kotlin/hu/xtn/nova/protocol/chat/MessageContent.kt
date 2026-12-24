@@ -89,6 +89,11 @@ sealed interface MessageContent {
     @SerialName("unsupported")
     data class Unsupported(val mediaType: Int, val text: String = "") : MessageContent
 
+    /** Something that could not be decrypted. The real content takes its place if the sender sends it again. */
+    @Serializable
+    @SerialName("unreadable")
+    data object Unreadable : MessageContent
+
     sealed interface Media : MessageContent {
         val file: RemoteFile
     }
@@ -170,5 +175,5 @@ sealed interface ChatAction {
     data class PollOptionPosted(val text: String) : ChatAction
 
     /** This device's message could not be read and was sent again. */
-    data class Resent(val originalToken: Long, val sentAtMs: Long, val message: NewMessage) : ChatAction
+    data class Resent(val originalToken: Long, val sentAtMs: Long, val action: ChatAction) : ChatAction
 }
