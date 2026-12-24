@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import hu.xtn.nova.AccountSession
 import hu.xtn.nova.R
+import hu.xtn.nova.chat.withoutTracking
 import hu.xtn.nova.contact.Typist
 import hu.xtn.nova.data.Chat
 import hu.xtn.nova.data.Contact
@@ -26,6 +27,7 @@ import hu.xtn.nova.protocol.chat.SeenBy
 import hu.xtn.nova.protocol.chat.remoteFile
 import hu.xtn.nova.protocol.contact.Presence
 import hu.xtn.nova.ui.components.toLocalDate
+import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -48,7 +50,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 /** Whom the conversation is with. */
 data class Partner(
@@ -197,7 +198,7 @@ class ConversationViewModel(
     // Sending
 
     fun sendText() {
-        val typed = text.text.toString().trim()
+        val typed = withoutTracking(text.text.toString().trim())
         val current = mode.value
         if (typed.isEmpty()) return
         val mentions = findMentions(typed, state.value.partner?.members.orEmpty().values)
@@ -212,7 +213,7 @@ class ConversationViewModel(
     /** Sends what the user picked. The [caption] goes with the first one. */
     fun sendPicked(uris: List<Uri>, caption: String = "") = act {
         uris.forEachIndexed { index, uri ->
-            sendAttachment { session.preparer.prepare(uri, if (index == 0) caption else "") }
+            sendAttachment { session.preparer.prepare(uri, if (index == 0) withoutTracking(caption) else "") }
         }
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import android.webkit.MimeTypeMap
 import coil3.imageLoader
 import coil3.request.ErrorResult
@@ -71,16 +72,19 @@ class MediaPreparer(
     }
 
     private fun video(uri: Uri, caption: String): Attachment? {
-        val name = copy(uri, "mp4")
+        val name = copy(uri, "mp4").also { removePlace(files[it], "video/") }
         val size = videos.measure(files[name]) ?: return null
         val file = RemoteFile(name = displayName(uri).substringBeforeLast('.') + ".mp4", size = files[name].length(), kind = FileKind.VIDEO)
         val content = MessageContent.Video(file, caption, size.durationMs, size.width, size.height)
         return Attachment(content, name, Thumbnails.firstFrame(files[name])?.let(Thumbnails::small))
     }
 
+    /** Files are sent as they are, but nobody expects a photo or video to tell where it was taken. */
     private fun document(uri: Uri): Attachment {
         val displayName = displayName(uri)
-        val name = copy(uri, displayName.substringAfterLast('.', ""))
+        val extension = displayName.substringAfterLast('.', "")
+        val name = copy(uri, extension)
+        removePlace(files[name], MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension.lowercase()).orEmpty())
         val size = files[name].length()
         if (size > MAX_DOCUMENT_SIZE) {
             files[name].delete()
@@ -107,6 +111,15 @@ class MediaPreparer(
         return when (val result = context.imageLoader.execute(request)) {
             is SuccessResult -> result.image.toBitmap()
             is ErrorResult -> throw IOException("the picture cannot be read", result.throwable)
+        }
+    }
+
+    private fun removePlace(file: File, type: String) {
+        try {
+            if (type.startsWith("image/")) removePlaceFromPhoto(file)
+            if (type.startsWith("video/")) removePlaceFromVideo(file)
+        } catch (failure: IOException) {
+            Log.w("Nova", "a file does not have the format its name says", failure)
         }
     }
 

@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import hu.xtn.nova.AccountSession
 import hu.xtn.nova.R
+import hu.xtn.nova.chat.withoutTracking
 import hu.xtn.nova.media.FileTooLarge
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.ui.chats.ChatPicker
@@ -55,7 +56,7 @@ fun AppIntentHandler(intent: AppIntent?, navController: NavController, onHandled
 }
 
 private suspend fun AccountSession.share(shared: AppIntent.Share, chatIds: List<Long>, onError: suspend (message: Int) -> Unit) {
-    var text = shared.text
+    var text = withoutTracking(shared.text)
     for (file in shared.files) {
         val attachment = try {
             preparer.prepare(file, caption = text)

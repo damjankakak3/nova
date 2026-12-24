@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.RemoteInput
+import hu.xtn.nova.chat.withoutTracking
 import hu.xtn.nova.container
 
 /** Answers a message or marks a chat as read from its notification. */
@@ -15,7 +16,7 @@ class NotificationActions : BroadcastReceiver() {
         val pending = goAsync()
         session.launch {
             try {
-                if (intent.action == REPLY && !reply.isNullOrEmpty()) session.chats.sendText(chatId, reply)
+                if (intent.action == REPLY && !reply.isNullOrEmpty()) session.chats.sendText(chatId, withoutTracking(reply))
                 session.chats.markRead(chatId)
                 session.notifications.cancel(chatId)
             } finally {
