@@ -40,3 +40,7 @@ Release builds use the debug key unless `nova.keystore`, `nova.keystorePassword`
 ## Disclaimer
 
 Nova is not made, endorsed or supported by Viber or Rakuten. An unofficial client may go against Viber's terms of service, so use it at your own risk.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
