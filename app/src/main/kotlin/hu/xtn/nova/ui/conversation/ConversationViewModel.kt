@@ -261,6 +261,8 @@ class ConversationViewModel(
     fun vote(message: Message, optionToken: Long) = act { service.vote(message, optionToken) }
     fun retry(message: Message) = act { service.retry(message) }
     fun download(message: Message) = session.media.download(message)
+    fun isTransferring(message: Message) = transfers.value[message.id] is Transfer.Running
+    fun cancelTransfer(message: Message) = session.media.cancel(message)
 
     /** Sends copies of [originals], which are downloaded first where necessary. */
     fun forward(originals: List<Message>, chatIds: List<Long>) = act {

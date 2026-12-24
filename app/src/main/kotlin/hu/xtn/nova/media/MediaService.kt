@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.util.Log
 import androidx.room.withTransaction
+import hu.xtn.nova.connection.Awake
 import hu.xtn.nova.data.AutoDownload
 import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.MessageStatus
@@ -21,6 +22,9 @@ import hu.xtn.nova.protocol.crypto.DecryptionFailed
 import hu.xtn.nova.protocol.media.FileKind
 import hu.xtn.nova.protocol.media.MediaRefused
 import hu.xtn.nova.protocol.media.MediaServer
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,13 +35,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
 
 /** How far the up- or download of a message's file is. */
 sealed interface Transfer {
@@ -54,12 +57,14 @@ class MediaService(
     private val files: MediaFiles,
     private val videos: VideoCompressor,
     private val settings: SettingsStore,
+    private val awake: Awake,
     private val scope: CoroutineScope,
 ) {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val messages = database.messages()
     private val outbox = database.outbox()
     private val slots = Semaphore(permits = 3)
+    private val downloads = ConcurrentHashMap<Long, Job>()
     private val _transfers = MutableStateFlow(emptyMap<Long, Transfer>())
 
     /** By message id. Files that are neither here nor on the phone have not been asked for. */
@@ -145,7 +150,18 @@ class MediaService(
     fun download(message: Message) {
         val file = message.content.remoteFile?.takeIf { it.downloadId.isNotEmpty() } ?: return
         if (files.find(message.localFile) != null || transfers.value[message.id] is Transfer.Running) return
-        scope.launch { fetch(message, file) }
+        val job = scope.launch { fetch(message, file) }
+        downloads[message.id] = job
+        job.invokeOnCompletion { downloads.remove(message.id, job) }
+    }
+
+    /** Stops the up- or download of the file of [message]. One that was to be sent stays unsent. */
+    fun cancel(message: Message) {
+        downloads[message.id]?.cancel()
+        scope.launch {
+            val upload = outbox.observeUploads().first().find { (it.action as? PendingAction.SendMessage)?.messageId == message.id }
+            if (upload != null) giveUp(upload, message)
+        }
     }
 
     /** Downloads the file of [message]. Returns the message with its file, or null if that failed. */
@@ -192,7 +208,7 @@ class MediaService(
         fun set(state: Transfer?) = _transfers.update { if (state == null) it - messageId else it + (messageId to state) }
         set(Transfer.Running(0f))
         try {
-            transfer { set(Transfer.Running(it)) }
+            awake.during { transfer { set(Transfer.Running(it)) } }
             set(null)
         } catch (failure: IOException) {
             set(Transfer.Failed)

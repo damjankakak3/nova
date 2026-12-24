@@ -3,6 +3,7 @@ package hu.xtn.nova.call
 import android.content.Context
 import android.util.Log
 import hu.xtn.nova.account.Account
+import hu.xtn.nova.connection.Awake
 import hu.xtn.nova.contact.ContactService
 import hu.xtn.nova.data.Chat
 import hu.xtn.nova.data.Message
@@ -63,6 +64,7 @@ class CallService(
     private val groups: GroupService,
     private val store: MessageStore,
     settings: SettingsStore,
+    private val awake: Awake,
     private val scope: CoroutineScope,
 ) {
     private val line = CallLine(account, client, settings)
@@ -200,7 +202,7 @@ class CallService(
         scope.launch { audio.accompany(call) }
         scope.launch { CallNotifications.accompany(context, call, database) }
         scope.launch {
-            val last = call.state.first { it.phase == CallPhase.ENDED }
+            val last = awake.during { call.state.first { it.phase == CallPhase.ENDED } }
             endedTokens += call.token
             record(call, last)
             delay(1_500)

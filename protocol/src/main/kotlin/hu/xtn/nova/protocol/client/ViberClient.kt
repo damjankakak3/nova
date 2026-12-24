@@ -61,6 +61,8 @@ class ViberClient(
     private val store: ClientStore,
     /** Which server to use after this many failures in a row. */
     private val chooseServer: (failures: Int) -> ServerAddress = { ServerAddress.KNOWN[it % ServerAddress.KNOWN.size] },
+    /** Called when something arrives or the connection breaks, as a sleeping device may stop again right away. */
+    private val stayAwake: () -> Unit = {},
     private val log: (String, Throwable?) -> Unit,
 ) {
     private class Waiter(val match: (Frame) -> Boolean) {
@@ -173,6 +175,7 @@ class ViberClient(
     }
 
     private fun fail(message: String, cause: Exception) {
+        stayAwake()
         log(message, cause)
         _lastFailure.value = ConnectionFailure(cause, System.currentTimeMillis())
     }
@@ -185,14 +188,17 @@ class ViberClient(
                 val inbox = Channel<Frame>(Channel.UNLIMITED)
                 launch { for (frame in inbox) handle(frame) }
                 launch {
-                    opened.frames.collect { frame -> if (!answerWaiter(frame)) inbox.send(frame) }
+                    opened.frames.collect { frame ->
+                        stayAwake()
+                        if (!answerWaiter(frame)) inbox.send(frame)
+                    }
                 }
                 connection = opened
                 keepAlive()
                 _state.value = ConnectionState.Online(opened.clientId, server, sinceMs = System.currentTimeMillis())
                 onOnline()
                 while (true) {
-                    withTimeoutOrNull(opened.keepAliveSeconds.coerceIn(30, 600) * 1000L) { wakeUps.receive() }
+                    withTimeoutOrNull(opened.keepAliveSeconds.coerceIn(30, LONGEST_SILENCE_S) * 1000L) { wakeUps.receive() }
                     keepAlive()
                 }
             }
@@ -232,6 +238,9 @@ class ViberClient(
 
     private companion object {
         const val REPLY_TIMEOUT_MS = 15_000L
+
+        /** The server asks for a sign of life every ten minutes, but the network in front of it forgets connections sooner. */
+        const val LONGEST_SILENCE_S = 300
         val BACKOFF_MS = longArrayOf(1_000, 2_000, 5_000, 15_000, 30_000, 60_000)
     }
 }

@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import hu.xtn.nova.container
 import kotlinx.coroutines.MainScope
@@ -25,12 +26,20 @@ class KeepAliveAlarm : BroadcastReceiver() {
     }
 
     companion object {
-        /** Android does not let apps wake a sleeping phone more often. */
-        private const val INTERVAL_MS = 9 * 60_000L
+        /** The server's network silently forgets connections that are quiet for longer than about six minutes. */
+        private const val INTERVAL_MS = 5 * 60_000L
         private const val ANSWER_MS = 5_000L
 
-        fun schedule(context: Context) = alarms(context)
-            .setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + INTERVAL_MS, intent(context))
+        /** Exact alarms need the user's exemption from battery saving. Without it Android wakes the phone when it suits it. */
+        fun schedule(context: Context) {
+            val alarms = alarms(context)
+            val at = SystemClock.elapsedRealtime() + INTERVAL_MS
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, intent(context))
+            } else {
+                alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, intent(context))
+            }
+        }
 
         fun cancel(context: Context) = alarms(context).cancel(intent(context))
 

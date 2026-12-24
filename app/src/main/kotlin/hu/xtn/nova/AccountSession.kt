@@ -5,6 +5,7 @@ import android.util.Log
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.call.CallService
 import hu.xtn.nova.chat.ChatService
+import hu.xtn.nova.connection.Awake
 import hu.xtn.nova.connection.NetworkMonitor
 import hu.xtn.nova.contact.AddressBook
 import hu.xtn.nova.contact.ContactService
@@ -54,7 +55,8 @@ class AccountSession(context: Context, val account: Account, private val setting
 
     val database = NovaDatabase.open(context)
     private val counters = Counters(database)
-    val client = ViberClient(account.credentials, account.profile, counters, ::chooseServer) { message, failure ->
+    private val awake = Awake(context)
+    val client = ViberClient(account.credentials, account.profile, counters, ::chooseServer, awake::forAMoment) { message, failure ->
         Log.i("Nova", message, failure)
     }
 
@@ -67,7 +69,7 @@ class AccountSession(context: Context, val account: Account, private val setting
     val presence = PresenceService(account, client, contacts, settings, scope)
     val inbox = Inbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore)
     val devices = DeviceService(account, client)
-    val calls = CallService(context, account, client, database, contacts, groups, messageStore, settings, scope)
+    val calls = CallService(context, account, client, database, contacts, groups, messageStore, settings, awake, scope)
     private val outbox = Outbox(account, client, database, contacts, groups, keyExchange, groupKeys, messageStore, scope)
 
     val files = MediaFiles(context)
@@ -75,7 +77,7 @@ class AccountSession(context: Context, val account: Account, private val setting
     val media = MediaService(
         context, client, database,
         MediaServer(OkHttpClient(), MediaToken(client)::get, account.profile, account.credentials.udid),
-        files, videos, settings, scope,
+        files, videos, settings, awake, scope,
     )
     val notifications = Notifications(context, database, settings, scope)
     val preparer = MediaPreparer(context, files, videos, settings)

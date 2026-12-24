@@ -61,7 +61,7 @@ class PickMembersViewModel(private val session: AccountSession, private val chat
     /** The chat of the group once it is created or changed. */
     val done = _done.receiveAsFlow()
 
-    val people = combine(session.database.contacts().observeSaved(), present) { contacts, present ->
+    val people = combine(session.database.contacts().observeKnown(), present) { contacts, present ->
         contacts.filter { it.memberId !in present && it.memberId != session.account.memberId }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

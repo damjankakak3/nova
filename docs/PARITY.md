@@ -4,7 +4,7 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 
 | Feature | Nova | Live |
 |---|---|---|
-| Text, replies, forwards, mentions, edits, deleting for everyone | conversation | all but mentions |
+| Text, replies, forwards, mentions, edits, deleting for everyone | conversation | yes |
 | Bold, italic, struck and monospaced text, which the development client lacked | conversation | yes |
 | Viber's six reactions, purple heart first; every other emoji | message menu, double tap | yes |
 | Stickers: receiving, sending the seven free packs, recent ones | composer | yes |
@@ -13,6 +13,8 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 | Photos, videos, GIFs, files, voice and video messages | attachment sheet, composer | sent: photo, video, voice; received: all but a photo |
 | Location, contact cards | attachment sheet | receiving |
 | Saving files to the phone, sharing them | message menu, viewer | saving |
+| Stopping an upload or download, sending again | conversation | |
+| Finding a person by number, inviting by SMS | contacts | |
 | Message info: sent, delivered, read, seen by | message menu | sent, delivered |
 | Groups: making, renaming, members, roles, invite links, joining | chat info, new group | reading |
 | Disappearing messages | chat info | receiving a change |
@@ -25,4 +27,4 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 Left out on purpose: the diagnostics card and call statistics, which were tools for development, and the hook
 for a GIF search, which never had a service behind it. GIFs come from the gallery or the keyboard.
 
-Not possible, or not known how: uploading a group picture, unlinking a device, playing the old Speex voice messages.
+Not possible, or not known how: uploading a group picture, changing the own name or photo, unlinking a device, playing the old Speex voice messages.

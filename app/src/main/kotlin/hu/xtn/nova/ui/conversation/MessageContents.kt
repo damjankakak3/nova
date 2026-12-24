@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.CallMissed
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -240,9 +241,10 @@ private fun OverlayCircle(content: @Composable () -> Unit) =
     Box(Modifier.size(48.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), Alignment.Center) { content() }
 
 @Composable
-private fun ProgressRing(progress: Float, color: Color) {
+private fun ProgressRing(progress: Float, color: Color) = Box(contentAlignment = Alignment.Center) {
     if (progress > 0f) CircularProgressIndicator({ progress }, Modifier.size(30.dp), color, strokeWidth = 3.dp, trackColor = Color.Transparent)
     else CircularProgressIndicator(Modifier.size(30.dp), color, strokeWidth = 3.dp)
+    Icon(Icons.Rounded.Close, stringResource(R.string.cancel), Modifier.size(16.dp), color)
 }
 
 @Composable

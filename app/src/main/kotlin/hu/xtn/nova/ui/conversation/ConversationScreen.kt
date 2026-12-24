@@ -179,6 +179,7 @@ private fun ConversationScreen(route: ConversationRoute, navController: NavContr
                 val content = message.content
                 when {
                     message.isDeleted -> Unit
+                    viewModel.isTransferring(message) -> viewModel.cancelTransfer(message)
                     content is MessageContent.Gif && content.url.isNotEmpty() -> navController.navigate(MediaViewerRoute(message.id))
                     content.remoteFile != null && file == null -> viewModel.download(message)
                     content is MessageContent.Voice -> viewModel.player.toggle(message.id, file!!)

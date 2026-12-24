@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="not_on_viber">Nincs a Viberen.</string>
+    <string name="invite_by_sms">Meghívás SMS-ben</string>
+    <string name="invitation">Gyere te is Viberre: %1$s</string>
     <string name="not_allowed">Ehhez adminnak kell lenned.</string>
     <string name="too_many_members">A csoport betelt.</string>
     <string name="request_failed">A szerver elutasította.</string>

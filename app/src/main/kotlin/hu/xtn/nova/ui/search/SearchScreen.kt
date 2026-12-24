@@ -83,7 +83,7 @@ class SearchViewModel(private val session: AccountSession, private val chatId: L
 
     val results = _query.flatMapLatest { query ->
         if (query.isBlank()) flowOf(SearchResults()) else combine(
-            database.chats().observeSummaries(), database.contacts().observeSaved(), database.messages().search(likePattern(query)),
+            database.chats().observeSummaries(), database.contacts().observeKnown(), database.messages().search(likePattern(query)),
         ) { chats, contacts, messages ->
             val titles = chats.associate { it.chat.id to (if (it.chat.isGroup) it.chat.title else it.contact?.displayName.orEmpty()) }
             val found = messages.filter { chatId == null || it.chat.id == chatId }

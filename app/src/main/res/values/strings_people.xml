@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="not_on_viber">Not on Viber.</string>
+    <string name="invite_by_sms">Invite by SMS</string>
+    <string name="invitation">Join me on Viber: %1$s</string>
     <string name="not_allowed">Only admins can do this.</string>
     <string name="too_many_members">The group is full.</string>
     <string name="request_failed">The server refused this.</string>

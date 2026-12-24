@@ -1,7 +1,9 @@
 package hu.xtn.nova.ui.people
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -52,6 +54,7 @@ import hu.xtn.nova.account.Country
 import hu.xtn.nova.ui.Requests
 import hu.xtn.nova.ui.components.EmptyState
 import hu.xtn.nova.ui.conversation.SheetRow
+import hu.xtn.nova.ui.conversation.start
 import hu.xtn.nova.ui.navigation.AddMembersRoute
 import hu.xtn.nova.ui.navigation.ContactsRoute
 import hu.xtn.nova.ui.navigation.ConversationRoute
@@ -59,7 +62,9 @@ import hu.xtn.nova.ui.navigation.NewGroupRoute
 import hu.xtn.nova.ui.rememberSnackbar
 import hu.xtn.nova.ui.sessionViewModel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 
@@ -71,20 +76,29 @@ fun NavGraphBuilder.peopleScreens(navController: NavController) {
 
 class ContactsViewModel(private val session: AccountSession, private val country: Country) : ViewModel() {
     private val _opened = Channel<Long>(Channel.CONFLATED)
+    private val _unknownNumber = MutableStateFlow<String?>(null)
 
     val requests = Requests(viewModelScope)
 
     /** Chats to go to. */
     val opened = _opened.receiveAsFlow()
 
+    /** A number that turned out not to be on Viber. */
+    val unknownNumber = _unknownNumber.asStateFlow()
+
     /** Null until the database has answered. */
-    val contacts = session.database.contacts().observeSaved().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val contacts = session.database.contacts().observeKnown().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun open(memberId: String) = requests.run { _opened.send(session.chats.openDirect(memberId)) }
 
     fun openNumber(input: String) = requests.run {
-        val contact = country.parse(input)?.let { session.contacts.lookUp(it.international) }
-        if (contact == null) requests.fail(R.string.not_on_viber) else _opened.send(session.chats.openDirect(contact.memberId))
+        val number = country.parse(input) ?: return@run requests.fail(R.string.not_on_viber)
+        val contact = session.contacts.lookUp(number.international)
+        if (contact == null) _unknownNumber.value = number.international else _opened.send(session.chats.openDirect(contact.memberId))
+    }
+
+    fun forgetUnknownNumber() {
+        _unknownNumber.value = null
     }
 
     fun join(link: String) = requests.run { _opened.send(session.groups.join(link.trim())) }
@@ -100,6 +114,7 @@ private fun ContactsScreen(navController: NavController) {
     val context = LocalContext.current
     val viewModel = sessionViewModel { ContactsViewModel(it, Country.ofPhone(context)) }
     val contacts by viewModel.contacts.collectAsStateWithLifecycle()
+    val unknownNumber by viewModel.unknownNumber.collectAsStateWithLifecycle()
     val snackbar = viewModel.requests.rememberSnackbar()
     var query by rememberSaveable { mutableStateOf("") }
     var input by remember { mutableStateOf<Input?>(null) }
@@ -142,6 +157,25 @@ private fun ContactsScreen(navController: NavController) {
         Input.NUMBER -> InputDialog(R.string.phone_number, KeyboardType.Phone, viewModel::openNumber) { input = null }
         Input.LINK -> InputDialog(R.string.invite_link, KeyboardType.Uri, viewModel::join) { input = null }
     }
+    unknownNumber?.let { number -> InviteDialog(number, viewModel::forgetUnknownNumber) }
+}
+
+@Composable
+private fun InviteDialog(number: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val invitation = stringResource(R.string.invitation, "https://www.viber.com/download/")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(number) },
+        text = { Text(stringResource(R.string.not_on_viber)) },
+        confirmButton = {
+            TextButton({
+                onDismiss()
+                context.start(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).putExtra("sms_body", invitation))
+            }) { Text(stringResource(R.string.invite_by_sms)) }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

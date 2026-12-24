@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Tells about new messages while their chat is not open. */
 class Notifications(
@@ -169,7 +170,8 @@ class Notifications(
     private suspend fun loadPhoto(id: String): Bitmap? {
         if (id.isEmpty()) return null
         val request = ImageRequest.Builder(context).data(ViberPhoto(id)).size(192).allowHardware(false).build()
-        return SingletonImageLoader.get(context).execute(request).image?.toBitmap()?.toCircle()
+        val result = withTimeoutOrNull(PHOTO_PATIENCE_MS) { SingletonImageLoader.get(context).execute(request) }
+        return result?.image?.toBitmap()?.toCircle()
     }
 
     companion object {
@@ -180,6 +182,9 @@ class Notifications(
         private const val MESSAGE_TAG = "messages"
         private const val SUMMARY_ID = 1
         private const val GATHERING_MS = 400L
+
+        /** A message is not held back for longer because of a photo. */
+        private const val PHOTO_PATIENCE_MS = 2_000L
 
         fun createChannels(context: Context) {
             fun channel(id: String, name: Int, importance: Int) =

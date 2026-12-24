@@ -60,9 +60,15 @@ interface ContactDao {
     @Query("SELECT * FROM contacts WHERE memberId = :id OR encryptedId = :id OR phone = :id LIMIT 1")
     suspend fun findByAnyId(id: String): Contact?
 
-    /** People from the address book who use Viber. */
-    @Query("SELECT * FROM contacts WHERE savedName != '' ORDER BY savedName COLLATE LOCALIZED")
-    fun observeSaved(): Flow<List<Contact>>
+    /** People on Viber who are in the address book or have a chat with this account. */
+    @Query(
+        """
+        SELECT * FROM contacts
+        WHERE savedName != '' OR (name != '' AND memberId IN (SELECT memberId FROM chats WHERE memberId IS NOT NULL))
+        ORDER BY COALESCE(NULLIF(savedName, ''), name) COLLATE LOCALIZED
+        """,
+    )
+    fun observeKnown(): Flow<List<Contact>>
 
     @Query("SELECT * FROM contacts")
     suspend fun all(): List<Contact>
