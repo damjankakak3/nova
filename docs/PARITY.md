@@ -10,6 +10,7 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 | Stickers: receiving, sending the seven free packs, recent ones | composer | yes |
 | Polls: making, voting, options that arrive separately | attachment sheet | all but receiving one |
 | Links with previews, in all three forms the official apps use | conversation | receiving |
+| Playing videos and music of well-known sites, which the development client lacked | conversation | |
 | Photos, videos, GIFs, files, voice and video messages | attachment sheet, composer | sent: photo, video, voice; received: all |
 | Location, contact cards | attachment sheet | location, receiving |
 | Saving files to the phone, sharing them | message menu, viewer | saving |
@@ -24,6 +25,8 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 | Swapping the two pictures of a video call, moving the small one into any corner | call screen | |
 | Server choice, reconnecting, state of the connection | settings, connection | yes |
 | Safety numbers, repairing broken sessions, asking for a message again | encryption, automatic | yes |
+| Invisible mode; links without trackers, files without the place they were made at | settings, privacy; automatic | yes |
+| Sharing from other apps, straight to a person or group | share sheet of Android | yes |
 | Linked devices | settings | |
 | Backup into an encrypted file, moving to another phone, which the development client lacked | settings, storage; sign-in | yes |
 | Messages that cannot be decrypted keep their place until they are sent again, also new | conversation | yes |
