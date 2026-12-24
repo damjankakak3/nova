@@ -9,18 +9,38 @@ import java.util.Locale
 class Country(val code: String, val callingCode: String) {
     val name: String get() = Locale("", code).displayCountry
 
-    /** Reads what people type: with or without the calling code or the prefix for calls within the country. */
+    /** Reads what people type: numbers of this country in any form, and those of others with their calling code. */
     fun parse(input: String): PhoneNumber? {
         val digits = input.filter(Char::isDigit)
-        val national = when {
-            input.trim().startsWith("+") -> digits.removePrefix(callingCode)
-            digits.startsWith("00") -> digits.drop(2).removePrefix(callingCode)
-            code == "HU" -> digits.removePrefix("06")
-            code == "IT" || code == "SM" || code == "VA" -> digits // the zero is part of the number
+        return when {
+            input.trim().startsWith("+") -> parseInternational(digits)
+            digits.startsWith("00") -> parseInternational(digits.drop(2))
+            digits.startsWith(callingCode) && digits.length > longestNational -> parseInternational(digits)
+            else -> parseNational(digits)
+        }
+    }
+
+    private fun parseInternational(digits: String): PhoneNumber? {
+        val country = if (digits.startsWith(callingCode)) this else ofNumber(digits) ?: return null
+        return country.parseNational(digits.removePrefix(country.callingCode))
+    }
+
+    private fun parseNational(digits: String): PhoneNumber? {
+        val national = when (code) {
+            "HU" -> digits.removePrefix("06")
+            "IT", "SM", "VA" -> digits // the zero is part of the number
             else -> digits.trimStart('0')
         }
         return if (national.length in 4..13) PhoneNumber(callingCode, national, code) else null
     }
+
+    /** Longer ones must have been typed with the calling code. */
+    private val longestNational: Int
+        get() = when (code) {
+            "HU" -> 9
+            "BR", "CN", "DE" -> 11
+            else -> 10
+        }
 
     companion object {
         /** Sorted by name in the current language. */
@@ -30,12 +50,20 @@ class Country(val code: String, val callingCode: String) {
             CALLING_CODES.split(' ').map { Country(it.take(2), it.drop(2)) }.associateBy { it.code }
         }
 
+        /** The country of a number that starts with its calling code. Where several share one, the largest. */
+        private fun ofNumber(digits: String): Country? = (4 downTo 1).firstNotNullOfOrNull { length ->
+            val sharing = byCode.values.filter { it.callingCode == digits.take(length) }
+            sharing.find { it.code in LARGEST } ?: sharing.firstOrNull()
+        }
+
         /** Where the phone's SIM card is from, or else what its language suggests. */
         fun ofPhone(context: Context): Country {
             val telephony = context.getSystemService(TelephonyManager::class.java)
             return listOf(telephony.simCountryIso, telephony.networkCountryIso, Locale.getDefault().country)
                 .firstNotNullOfOrNull { byCode[it.orEmpty().uppercase()] } ?: byCode.getValue("US")
         }
+
+        private val LARGEST = setOf("US", "GB", "RU", "FI")
 
         private const val CALLING_CODES =
             "AD376 AE971 AF93 AG1268 AI1264 AL355 AM374 AO244 AR54 AS1684 AT43 AU61 AW297 AX358 AZ994 BA387 BB1246 BD880 " +

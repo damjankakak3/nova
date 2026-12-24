@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.GroupAdd
@@ -22,7 +21,6 @@ import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
@@ -53,6 +51,7 @@ import hu.xtn.nova.R
 import hu.xtn.nova.account.Country
 import hu.xtn.nova.ui.Requests
 import hu.xtn.nova.ui.components.EmptyState
+import hu.xtn.nova.ui.components.TextDialog
 import hu.xtn.nova.ui.conversation.SheetRow
 import hu.xtn.nova.ui.conversation.start
 import hu.xtn.nova.ui.navigation.AddMembersRoute
@@ -154,8 +153,12 @@ private fun ContactsScreen(navController: NavController) {
     }
     when (input) {
         null -> Unit
-        Input.NUMBER -> InputDialog(R.string.phone_number, KeyboardType.Phone, viewModel::openNumber) { input = null }
-        Input.LINK -> InputDialog(R.string.invite_link, KeyboardType.Uri, viewModel::join) { input = null }
+        Input.NUMBER -> TextDialog(
+            stringResource(R.string.phone_number), stringResource(R.string.next), viewModel::openNumber, { input = null }, keyboard = KeyboardType.Phone,
+        )
+        Input.LINK -> TextDialog(
+            stringResource(R.string.invite_link), stringResource(R.string.next), viewModel::join, { input = null }, keyboard = KeyboardType.Uri,
+        )
     }
     unknownNumber?.let { number -> InviteDialog(number, viewModel::forgetUnknownNumber) }
 }
@@ -173,24 +176,6 @@ private fun InviteDialog(number: String, onDismiss: () -> Unit) {
                 onDismiss()
                 context.start(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).putExtra("sms_body", invitation))
             }) { Text(stringResource(R.string.invite_by_sms)) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-@Composable
-private fun InputDialog(label: Int, keyboard: KeyboardType, onDone: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        text = {
-            OutlinedTextField(
-                text, { text = it }, label = { Text(stringResource(label)) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-            )
-        },
-        confirmButton = {
-            TextButton({ onDismiss(); onDone(text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.next)) }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

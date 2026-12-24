@@ -239,7 +239,7 @@ class ViberClient(
     private companion object {
         const val REPLY_TIMEOUT_MS = 15_000L
 
-        /** The server asks for a sign of life every ten minutes, but the network in front of it forgets connections sooner. */
+        /** The server asks for a sign of life every ten minutes, but quiet connections die sooner than that. */
         const val LONGEST_SILENCE_S = 300
         val BACKOFF_MS = longArrayOf(1_000, 2_000, 5_000, 15_000, 30_000, 60_000)
     }

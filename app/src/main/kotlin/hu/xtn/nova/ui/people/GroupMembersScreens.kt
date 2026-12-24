@@ -3,6 +3,7 @@ package hu.xtn.nova.ui.people
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -117,6 +118,7 @@ private fun PickMembers(
     val snackbar = viewModel.requests.rememberSnackbar()
     var query by rememberSaveable { mutableStateOf("") }
     Scaffold(
+        Modifier.imePadding(),
         topBar = { TopAppBar(title = { Text(stringResource(title)) }, navigationIcon = { BackButton(navController::popBackStack) }) },
         floatingActionButton = {
             if (canFinish && picked.isNotEmpty()) {

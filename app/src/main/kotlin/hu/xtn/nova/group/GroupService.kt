@@ -95,8 +95,7 @@ class GroupService(
                 secret.sessions.keys.minus(account.memberId).map { GroupMember(chat.id, it) } +
                     GroupMember(chat.id, account.memberId, GroupRole.ADMIN),
             )
-            val event = MessageContent.Event(EventKind.GROUP_CREATED, value = name)
-            messageStore.addEvent(chat, event, Origin(token = null, senderId = null, System.currentTimeMillis()))
+            note(chat, EventKind.GROUP_CREATED, name = name)
             chat.id
         }
     }
@@ -115,13 +114,20 @@ class GroupService(
         val key = checkNotNull(groupKeys.find(groupId))
         val secret = groupKeys.seal(GroupSecret(key, chat.title), memberIds)
         request { secret.addMembers(groupId, it) }
+        refresh(groupId)
+        note(chat, EventKind.MEMBERS_ADDED, memberIds)
     }
 
-    suspend fun removeMember(chat: Chat, memberId: String) = request { removeGroupMember(udid, chat.groupId!!, memberId, it) }
+    suspend fun removeMember(chat: Chat, memberId: String) {
+        request { removeGroupMember(udid, chat.groupId!!, memberId, it) }
+        members.removeMembers(chat.id, listOf(memberId))
+        note(chat, EventKind.MEMBERS_REMOVED, listOf(memberId))
+    }
 
     suspend fun setAdmin(chat: Chat, memberId: String, isAdmin: Boolean) {
         request { setGroupAdmin(udid, chat.groupId!!, memberId, isAdmin, it) }
         members.putMembers(listOf(GroupMember(chat.id, memberId, if (isAdmin) GroupRole.ADMIN else GroupRole.MEMBER)))
+        note(chat, EventKind.ROLE_CHANGED, listOf(memberId))
     }
 
     suspend fun rename(chat: Chat, name: String) {
@@ -134,7 +140,12 @@ class GroupService(
         }
         request { renameGroup(udid, groupId, revision, sealed, it) }
         chats.setTitle(chat.id, name)
+        note(chat, EventKind.GROUP_RENAMED, name = name)
     }
+
+    /** Tells in the chat what this account did, as the server only tells the others. */
+    private suspend fun note(chat: Chat, event: EventKind, memberIds: List<String> = emptyList(), name: String = "") =
+        messageStore.addEvent(chat, MessageContent.Event(event, memberIds, name), Origin(token = null, senderId = null, System.currentTimeMillis()))
 
     /** Sets the picture of a group to a file that has been uploaded. */
     suspend fun changeIcon(chat: Chat, objectId: Long) {

@@ -26,7 +26,7 @@ class KeepAliveAlarm : BroadcastReceiver() {
     }
 
     companion object {
-        /** The server's network silently forgets connections that are quiet for longer than about six minutes. */
+        /** After nine quiet minutes connections turned out to be dead almost every time. Five are fine. */
         private const val INTERVAL_MS = 5 * 60_000L
         private const val ANSWER_MS = 5_000L
 

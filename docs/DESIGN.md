@@ -60,9 +60,9 @@ hold a copy of what the database knows.
   becomes a step, and a call works through its steps one after the other, so none of them needs a lock. Ending
   a call is visible at once, and the last step tells the server and frees the microphone and the camera.
 - **Staying connected.** A foreground service holds the connection. A new network or the app coming to the front
-  tries again at once, and an exact alarm every five minutes wakes a phone that dozes, as the
-  server's network forgets connections that are quiet for longer without telling anyone. Whatever arrives keeps the phone awake for a
-  moment, and files and calls until they are done. The state, the server, the
-  delay and the last error are shown under Settings, Connection.
+  tries again at once, and an exact alarm every five minutes wakes a phone that dozes. The server asks for a sign of
+  life only every ten minutes, but connections that quiet die without either side being told. Whatever arrives keeps
+  the phone awake for a moment, and files and calls do until they are done. The state, the server, the delay and the
+  last error are shown under Settings, Connection.
 - **Media requests have sorted parameters.** The media server answers HTTP 425 to any other order.
 - **One account per installation.**

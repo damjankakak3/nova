@@ -10,13 +10,13 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 | Stickers: receiving, sending the seven free packs, recent ones | composer | yes |
 | Polls: making, voting, options that arrive separately | attachment sheet | all but receiving one |
 | Links with previews, in all three forms the official apps use | conversation | receiving |
-| Photos, videos, GIFs, files, voice and video messages | attachment sheet, composer | sent: photo, video, voice; received: all but a photo |
+| Photos, videos, GIFs, files, voice and video messages | attachment sheet, composer | sent: photo, video, voice; received: all |
 | Location, contact cards | attachment sheet | receiving |
 | Saving files to the phone, sharing them | message menu, viewer | saving |
-| Stopping an upload or download, sending again | conversation | |
-| Finding a person by number, inviting by SMS | contacts | |
+| Stopping an upload or download, sending again | conversation | uploads |
+| Finding a person by number, inviting by SMS | contacts | yes |
 | Message info: sent, delivered, read, seen by | message menu | sent, delivered |
-| Groups: making, renaming, members, roles, invite links, joining | chat info, new group | reading |
+| Groups: making, renaming, members, roles, invite links, joining | chat info, new group | all but joining |
 | Disappearing messages | chat info | receiving a change |
 | Voice and video calls, group calls, adding people | call screen | outgoing, one to one |
 | Server choice, reconnecting, state of the connection | settings, connection | yes |

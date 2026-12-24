@@ -18,19 +18,15 @@ import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,6 +50,7 @@ import hu.xtn.nova.ui.components.SectionTitle
 import hu.xtn.nova.ui.components.SettingRow
 import hu.xtn.nova.ui.components.SettingsPage
 import hu.xtn.nova.ui.components.SwitchRow
+import hu.xtn.nova.ui.components.TextDialog
 import hu.xtn.nova.ui.components.formatDateTime
 import hu.xtn.nova.ui.components.formatDuration
 import hu.xtn.nova.ui.components.formatTime
@@ -133,22 +130,12 @@ private fun ServerRow(server: String, onSelect: (String) -> Unit) {
         { if (it == OTHER) isTyping = true else onSelect(it) },
         Icons.Outlined.Dns,
     )
-    if (!isTyping) return
-    var text by rememberSaveable { mutableStateOf("") }
-    val address = ServerAddress.parse(text)
-    AlertDialog(
-        onDismissRequest = { isTyping = false },
-        title = { Text(stringResource(R.string.server)) },
-        text = {
-            OutlinedTextField(
-                text, { text = it }, placeholder = { Text("52.0.252.2:${ServerAddress.DEFAULT_PORT}") },
-                isError = text.isNotEmpty() && address == null, singleLine = true,
-            )
-        },
-        confirmButton = {
-            TextButton({ isTyping = false; onSelect(address.toString()) }, enabled = address != null) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = { TextButton({ isTyping = false }) { Text(stringResource(R.string.cancel)) } },
+    if (isTyping) TextDialog(
+        stringResource(R.string.server), stringResource(R.string.save),
+        onConfirm = { onSelect(ServerAddress.parse(it).toString()) },
+        onDismiss = { isTyping = false },
+        placeholder = "52.0.252.2:${ServerAddress.DEFAULT_PORT}",
+        isValid = { ServerAddress.parse(it) != null },
     )
 }
 

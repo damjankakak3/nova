@@ -30,18 +30,15 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -81,6 +78,7 @@ import hu.xtn.nova.ui.components.ChoiceRow
 import hu.xtn.nova.ui.components.ConfirmDialog
 import hu.xtn.nova.ui.components.SectionTitle
 import hu.xtn.nova.ui.components.SettingRow
+import hu.xtn.nova.ui.components.TextDialog
 import hu.xtn.nova.ui.components.formatTimer
 import hu.xtn.nova.ui.conversation.saveContact
 import hu.xtn.nova.ui.conversation.share
@@ -211,8 +209,10 @@ private fun ChatInfoScreen(chatId: Long, navController: NavController) {
         val close = { dialog = null }
         when (dialog) {
             null -> Unit
-            Dialog.NOTE -> TextDialog(stringResource(R.string.note), chat.note, isRequired = false, viewModel::setNote, close)
-            Dialog.RENAME -> TextDialog(stringResource(R.string.group_name), chat.title, isRequired = true, viewModel::rename, close)
+            Dialog.NOTE -> TextDialog(
+                stringResource(R.string.note), stringResource(R.string.save), viewModel::setNote, close, chat.note, isSingleLine = false, isValid = { true },
+            )
+            Dialog.RENAME -> TextDialog(stringResource(R.string.group_name), stringResource(R.string.save), viewModel::rename, close, chat.title)
             Dialog.CLEAR -> ConfirmDialog(stringResource(R.string.clear_history_question), stringResource(R.string.delete), viewModel::clearHistory, close)
             Dialog.LEAVE -> ConfirmDialog(stringResource(R.string.leave_group_question), stringResource(R.string.leave), viewModel::leave, close)
             Dialog.DELETE -> ConfirmDialog(
@@ -317,19 +317,6 @@ private fun MemberRow(member: MemberWithContact, info: ChatInfo, viewModel: Chat
             }
         }
     }
-}
-
-@Composable
-private fun TextDialog(label: String, current: String, isRequired: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(current) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        text = { OutlinedTextField(text, { text = it }, label = { Text(label) }, singleLine = isRequired) },
-        confirmButton = {
-            TextButton({ onDismiss(); onSave(text) }, enabled = text != current && (text.isNotBlank() || !isRequired)) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
 }
 
 private fun android.content.Context.shareText(text: String) =
