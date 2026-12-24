@@ -11,6 +11,8 @@ import hu.xtn.nova.AppContainer
 import hu.xtn.nova.R
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.account.Country
+import hu.xtn.nova.account.MobileData
+import hu.xtn.nova.account.phoneNetwork
 import hu.xtn.nova.backup.WrongPassword
 import hu.xtn.nova.backup.isSealed
 import hu.xtn.nova.protocol.account.CodeChannel
@@ -31,6 +33,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.IOException
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 /** Where the code that was asked for is to be expected. */
 data class CodeRequest(val phone: String, val channel: CodeChannel, val needsPin: Boolean)
@@ -52,8 +55,15 @@ data class SignInState(
         else code.length == codeRequest.channel.codeLength && (!codeRequest.needsPin || pin.isNotEmpty())
 }
 
-class SignInViewModel(private val container: AppContainer, country: Country) : ViewModel() {
-    private val http = OkHttpClient()
+class SignInViewModel(private val container: AppContainer, country: Country, private val context: Context) : ViewModel() {
+    /** The registration follows redirects itself, keeping the request a POST. */
+    private val http = OkHttpClient.Builder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+    private val mobileData = MobileData(context)
     private var registration: Registration? = null
     private val _state = MutableStateFlow(SignInState(country))
     val state: StateFlow<SignInState> = _state.asStateFlow()
@@ -72,7 +82,7 @@ class SignInViewModel(private val container: AppContainer, country: Country) : V
         val phone = state.value.run { country.parse(phone) } ?: return
         val device = PhoneModel(Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Locale.getDefault().language)
         run {
-            val started = Registration(http, phone, device)
+            val started = Registration(http, phone, device, context.phoneNetwork(), mobileData::client)
             val credentials = started.begin()
             registration = started
             if (credentials != null) signIn(credentials) else expectCode(started)
@@ -92,6 +102,7 @@ class SignInViewModel(private val container: AppContainer, country: Country) : V
 
     fun changeNumber() {
         registration = null
+        mobileData.release()
         _state.update { SignInState(it.country, it.phone) }
     }
 
@@ -114,6 +125,8 @@ class SignInViewModel(private val container: AppContainer, country: Country) : V
         container.signIn(Account.create(session.credentials, state.value.country.code, session.keys), preKeys = session.preKeys)
     }
 
+    override fun onCleared() = mobileData.release()
+
     private fun expectCode(registration: Registration) = _state.update {
         val request = CodeRequest(registration.phone.international, registration.channel, registration.needsPin)
         it.copy(codeRequest = request, code = "")
@@ -134,10 +147,12 @@ class SignInViewModel(private val container: AppContainer, country: Country) : V
                 null
             } catch (refusal: RegistrationRefused) {
                 Log.w("Nova", refusal.message.orEmpty())
+                registration?.let(::expectCode)
                 refusal.reason.message()
             } catch (_: WrongPassword) {
                 R.string.wrong_password
-            } catch (_: IOException) {
+            } catch (problem: IOException) {
+                Log.w("Nova", "sign-in step failed", problem)
                 failure ?: if (state.value.codeRequest == null && registration == null) R.string.sign_in_failed else R.string.no_connection
             }
             _state.update { it.copy(isBusy = false, error = error, code = if (error == R.string.wrong_code) "" else it.code) }

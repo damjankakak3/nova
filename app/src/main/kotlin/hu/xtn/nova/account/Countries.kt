@@ -22,12 +22,17 @@ class Country(val code: String, val callingCode: String) {
 
     private fun parseInternational(digits: String): PhoneNumber? {
         val country = if (digits.startsWith(callingCode)) this else ofNumber(digits) ?: return null
-        return country.parseNational(digits.removePrefix(country.callingCode))
+        var national = digits.removePrefix(country.callingCode)
+        // The calling code typed twice, as in +36 36 30 123 4567, but not an area code that happens to match it.
+        if (national.startsWith(country.callingCode) && national.length > country.longestNational) {
+            national = national.removePrefix(country.callingCode)
+        }
+        return country.parseNational(national)
     }
 
     private fun parseNational(digits: String): PhoneNumber? {
         val national = when (code) {
-            "HU" -> digits.removePrefix("06")
+            "HU" -> digits.removePrefix("06").trimStart('0')
             "IT", "SM", "VA" -> digits // the zero is part of the number
             else -> digits.trimStart('0')
         }

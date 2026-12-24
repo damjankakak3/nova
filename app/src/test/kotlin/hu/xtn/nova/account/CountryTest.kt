@@ -14,6 +14,9 @@ class CountryTest {
         }
         assertEquals("+3612345678", hungary.parse("3612345678")?.international)
         assertEquals("+3636123456", hungary.parse("36123456")?.international) // the area code of Eger
+        assertEquals("+36201234567", hungary.parse("020 123 4567")?.international)
+        assertEquals("+36301234567", hungary.parse("+36 36 30 123 4567")?.international)
+        assertEquals("+3636123456", hungary.parse("+36 36 123 456")?.international)
     }
 
     @Test

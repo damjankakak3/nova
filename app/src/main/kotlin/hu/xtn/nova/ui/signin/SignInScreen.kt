@@ -62,7 +62,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun SignInScreen() {
     val context = LocalContext.current
-    val viewModel = viewModel { SignInViewModel(context.container, Country.ofPhone(context)) }
+    val viewModel = viewModel { SignInViewModel(context.container, Country.ofPhone(context), context.applicationContext) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(
@@ -141,12 +141,13 @@ private fun CodeStep(state: SignInState, request: CodeRequest, viewModel: SignIn
                 CodeChannel.SMS -> R.string.code_by_sms
                 CodeChannel.MISSED_CALL -> R.string.code_by_call
                 CodeChannel.OTHER_DEVICE -> R.string.code_on_other_device
+                CodeChannel.CARRIER -> R.string.number_checked_by_carrier
             },
         ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
     )
-    OutlinedTextField(
+    if (request.channel.codeLength > 0) OutlinedTextField(
         state.code,
         viewModel::setCode,
         Modifier.fillMaxWidth().focusRequester(focus),
@@ -161,7 +162,7 @@ private fun CodeStep(state: SignInState, request: CodeRequest, viewModel: SignIn
         OutlinedTextField(
             state.pin,
             viewModel::setPin,
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().let { if (request.channel.codeLength == 0) it.focusRequester(focus) else it },
             enabled = !state.isBusy,
             label = { Text(stringResource(R.string.viber_pin)) },
             singleLine = true,

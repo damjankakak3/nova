@@ -28,13 +28,18 @@ class RegistrationTest {
         val body = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
         headers += request.headers
         types += request.body!!.contentType().toString()
-        requests += request.url.queryParameter("function")!! to URLDecoder.decode(body.removePrefix("XMLDOC="), "UTF-8")
+        val function = request.url.queryParameter("function")!!
+        requests += function to URLDecoder.decode(body.removePrefix("XMLDOC="), "UTF-8")
+        val answer = answers.removeFirst().replace("<R>", "<${function}Response>").replace("</R>", "</${function}Response>")
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("")
-            .body(answers.removeFirst().toResponseBody()).build()
+            .body(answer.toResponseBody()).build()
     }.build()
 
     private val registration =
-        Registration(http, PhoneNumber("36", "201234567", "HU"), PhoneModel("A & B", "Phone", "15", "hu"))
+        Registration(
+            http, PhoneNumber("36", "201234567", "HU"), PhoneModel("A & B", "Phone", "15", "hu"),
+            PhoneNetwork(countryIso = "hu", operator = "21630", simOperator = "21630", hasSim = true),
+        )
 
     private fun answer(status: String, more: String = "") = answers.addLast("<?xml version=\"1.0\"?><R><Status>$status</Status>$more</R>")
 
@@ -93,6 +98,26 @@ class RegistrationTest {
         answer("1", "<DeviceKey>${"ab".repeat(32)}</DeviceKey><MID>member</MID>")
         registration.confirm("1234")
         assertTrue("<Route>3</Route>" in requests[2].second)
+    }
+
+    @Test
+    fun `writes the request as the official app does`() = runTest {
+        answer("1")
+        registration.begin()
+        val xml = requests[0].second
+        assertTrue(xml.startsWith("<RegisterUserRequest>\n   <EUDID>\n      <Signature></Signature>\n      <Timestamp>10</Timestamp>\n   </EUDID>\n"))
+        assertTrue("&quot;consents&quot;" in xml)
+        assertTrue("<SimCount>1</SimCount>" in xml)
+        assertTrue("<MCCSim>216</MCCSim>\n   <MNCSim>30</MNCSim>" in xml)
+        assertTrue("<CC>hu</CC>" in xml)
+    }
+
+    @Test
+    fun `refuses with the server's words`() {
+        answer("0", "<ErrorMessage>not now</ErrorMessage>")
+        val failure = assertThrows<RegistrationRefused> { runBlocking { registration.begin() } }
+        assertEquals("RegisterUser", failure.function)
+        assertEquals("not now", failure.serverMessage)
     }
 
     @Test

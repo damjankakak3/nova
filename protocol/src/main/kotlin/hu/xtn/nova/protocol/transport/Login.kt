@@ -17,8 +17,8 @@ class DeviceProfile(
     val fallbackRatchetKey: ByteArray,
 ) {
     companion object {
-        /** The official Android release this client passes for. */
-        const val APP_VERSION = "29.9.0.0"
+        /** The official Android release this client passes for; [CLIENT_VERSION] is the same one in bytes. */
+        const val APP_VERSION = "28.1.1.0"
     }
 }
 
@@ -76,9 +76,10 @@ internal object Login {
     const val CHALLENGE = 0x5a
     const val CHALLENGE_ACCEPTED = 0x5c
 
-    /** Background connection; 0x08 would say that this is an emulator. */
-    private const val FLAGS = 0x02
-    private const val ANDROID = 4
+    /** What the official app sends on a phone; 0x08 would say that this is an emulator. */
+    private const val FLAGS = 0x03
+    private const val GENERATION = 1
+    private const val NOTIFICATIONS = 2L
     const val KEEP_ALIVE_MS = 5000
 
     /** Opens the exchange. The proof is empty because the server has not picked a nonce yet. */
@@ -90,9 +91,9 @@ internal object Login {
         raw(ByteArray(32))
         u16(0x33) // protocol version
         u64(0)
-        u16(ANDROID)
-        u8(1)
-        u16(KEEP_ALIVE_MS)
+        u16(GENERATION)
+        u8(1) // Wi-Fi
+        u16(0) // mobile network type
         u64(nowMs)
     }
 
@@ -109,8 +110,8 @@ internal object Login {
             string("wlan0")
             string("02:00:00:00:00:00") // what Android reports to apps
             string(DeviceProfile.APP_VERSION)
-            u16(310)
-            u8(4)
+            u16(0) // MCC and MNC of the mobile network, left empty
+            u8(0)
             string("") // carrier
             string(profile.model)
             string("Android")
@@ -121,11 +122,13 @@ internal object Login {
             u16(0)
             u8(0)
             string("")
-            u16(ANDROID)
-            u16(KEEP_ALIVE_MS)
+            u16(GENERATION)
+            u16(0) // mobile network type
             string(profile.sessionId)
             raw(profile.identityKey)
-            list32(listOf(profile.fallbackKey, profile.fallbackRatchetKey)) { raw(it) }
+            u32(NOTIFICATIONS)
+            raw(profile.fallbackKey)
+            raw(profile.fallbackRatchetKey)
             list(CAPABILITIES) { string(it) }
             u64(startupCounter)
             string("")

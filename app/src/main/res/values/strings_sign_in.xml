@@ -11,6 +11,7 @@
     <string name="wrong_password">Wrong password</string>
     <string name="code">Code</string>
     <string name="code_by_sms">6-digit code from the text message</string>
+    <string name="number_checked_by_carrier">Your carrier confirmed the number. Enter your Viber PIN to finish.</string>
     <string name="code_by_call">Last 4 digits of the number that is calling</string>
     <string name="code_on_other_device">6-digit code shown by Viber on your other device</string>
     <string name="viber_pin">Viber PIN</string>

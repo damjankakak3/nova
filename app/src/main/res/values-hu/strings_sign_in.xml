@@ -11,6 +11,7 @@
     <string name="wrong_password">Hibás jelszó</string>
     <string name="code">Kód</string>
     <string name="code_by_sms">6 jegyű kód az SMS-ből</string>
+    <string name="number_checked_by_carrier">A szolgáltatód megerősítette a számot. A befejezéshez add meg a Viber PIN-kódodat.</string>
     <string name="code_by_call">A hívó szám utolsó 4 jegye</string>
     <string name="code_on_other_device">6 jegyű kód a másik eszköz Viberjéből</string>
     <string name="viber_pin">Viber PIN-kód</string>
