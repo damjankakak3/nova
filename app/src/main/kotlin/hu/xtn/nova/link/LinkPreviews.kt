@@ -39,7 +39,10 @@ class LinkPreviews(private val database: NovaDatabase, private val settings: Set
         val known = LinkSite.find(content.text)
         val preview = if (known != null) {
             val (site, link) = known
-            ask(link, site.descriptionOf(link)) { site.read(link, it.body!!.string()) }
+            val preview = ask(link, site.descriptionOf(link)) { site.read(link, it.body!!.string()) }
+            if (site == LinkSite.TIKTOK && preview != null && preview.imageUrl.isEmpty()) {
+                ask(link, link) { preview.withTikTokPage(it.peekBody(LONGEST_PAGE).string()) } ?: preview
+            } else preview
         } else {
             val link = linksIn(content.text).firstOrNull()
             if (link == null || message.senderId != null || content.link != null) return

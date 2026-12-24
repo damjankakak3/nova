@@ -67,7 +67,7 @@ class CallActivity : ComponentActivity() {
                     val shown = call
                     if (shown != null) {
                         CallScreen(shown, isSmall, onAnswer = { answer(shown, it) }, onCamera = { switchCamera(shown, it) }, onLeave = ::leave)
-                        LaunchedEffect(shown) { shown.state.collect(::offerSmallWindow) }
+                        LaunchedEffect(shown) { shown.state.collect { offerSmallWindow() } }
                     }
                     LaunchedEffect(shown == null) { finishWithoutCall() }
                 }
@@ -152,7 +152,7 @@ class CallActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(isAutomatic)
     }.build()
 
-    private fun offerSmallWindow(@Suppress("UNUSED_PARAMETER") state: hu.xtn.nova.call.CallState) {
+    private fun offerSmallWindow() {
         if (hasSmallWindow()) setPictureInPictureParams(smallWindow(isAutomatic = showsVideo()))
     }
 

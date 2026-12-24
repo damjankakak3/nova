@@ -1,39 +1,42 @@
 # Nova
 
-A Viber client for Android, written from scratch in Kotlin.
+An unofficial Viber client for Android, written from scratch in Kotlin and Jetpack Compose.
 
-- Chats and groups: replies, edits, reactions, mentions, forwarding, polls, disappearing messages
-- Photos, videos, files, voice and video messages, stickers, GIFs, locations, contacts
-- Voice and video calls, one-to-one and in groups
-- Search, chat export, archive, linked devices, safety numbers
-- Its own connection in the background instead of push messages, with its state always visible
-- App lock, hidden notification contents, text size and spacing, storage and download settings
-- No ads and no tracking
+Nova signs in to a normal Viber account and talks to the same servers as the official app, so you can message and call anyone who uses Viber.
 
-## Structure
+## What it does
 
-| Module | Content |
-| --- | --- |
-| `protocol` | Wire format, encryption, sign-in and connection. Plain Kotlin without Android, tested on its own. |
-| `app` | Database, services and the user interface in Jetpack Compose. |
+- Chats and groups with replies, edits, reactions, mentions, polls and disappearing messages
+- Photos, videos, round video messages, voice messages, files, stickers and GIFs
+- Voice and video calls, one to one and in groups
+- Link previews, and YouTube, TikTok, Spotify and a few other players right in the chat
+- Read receipts, typing and online status, each with its own switch, plus an invisible mode
+- App lock and screenshot blocking; trackers are cut from links and location data from sent files
+- Direct share targets, search, chat export, archive and linked devices
 
-[docs/DESIGN.md](docs/DESIGN.md) explains how the parts work together and why.
+There is no push service behind it. Nova keeps its own connection open in the background, and Settings > Connection shows what that connection is doing.
+
+## Install
+
+Get the APK from [Releases](../../releases) and open it on the phone. Needs Android 8.0 or newer.
+
+## Signing in
+
+Register a phone number with a code by SMS or call, or import a session exported from another Nova install. A number can be active on one phone at a time, same as with the official app. Phone number sign-in has seen less testing than the rest.
 
 ## Building
 
-Needs JDK 17 or later and the Android SDK 35.
+JDK 17 or newer and the Android SDK 35:
 
 ```
 ./gradlew :app:assembleRelease
 ./gradlew :protocol:test :app:testDebugUnitTest
 ```
 
-A release is signed with the debug key unless `nova.keystore`, `nova.keystorePassword`, `nova.keyAlias` and
-`nova.keyPassword` are set in `~/.gradle/gradle.properties`.
+Release builds use the debug key unless `nova.keystore`, `nova.keystorePassword`, `nova.keyAlias` and `nova.keyPassword` are set in `~/.gradle/gradle.properties`.
 
-## Signing in
+`protocol` is plain Kotlin without Android: wire format, encryption, sign-in and the connection. `app` has the database, the background services and the UI. [docs/DESIGN.md](docs/DESIGN.md) explains how the two fit together.
 
-Register the phone number with a code by SMS or call, or import a session file that another installation of Nova
-exported. A number can be signed in on one phone at a time, as in the official app.
+## Disclaimer
 
-Nova is not made or supported by Viber.
+Nova is not made, endorsed or supported by Viber or Rakuten. An unofficial client may go against Viber's terms of service, so use it at your own risk.

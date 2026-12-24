@@ -105,4 +105,4 @@ enum class LinkSite(
     }
 }
 
-private fun JsonObject.text(name: String) = (get(name) as? JsonPrimitive)?.takeIf { it.isString || it.content != "null" }?.content?.trim().orEmpty()
+internal fun JsonObject.text(name: String) = (get(name) as? JsonPrimitive)?.takeIf { it.isString || it.content != "null" }?.content?.trim().orEmpty()

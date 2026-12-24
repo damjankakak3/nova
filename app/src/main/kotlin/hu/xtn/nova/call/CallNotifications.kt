@@ -97,6 +97,7 @@ class CallForegroundService : Service() {
         running = null
     }
 
+    @SuppressLint("InlinedApi") // ServiceCompat leaves the types out before Android 10
     private fun types(): Int {
         fun typeIf(permission: String, type: Int) =
             if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) type else 0
