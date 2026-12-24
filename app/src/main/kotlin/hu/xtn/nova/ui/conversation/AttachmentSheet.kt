@@ -37,13 +37,10 @@ import androidx.compose.material.icons.outlined.RadioButtonChecked
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -68,14 +65,14 @@ import coil3.compose.AsyncImage
 import hu.xtn.nova.R
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.PollOption
+import hu.xtn.nova.ui.components.Sheet
+import java.io.File
+import kotlin.coroutines.resume
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import kotlin.coroutines.resume
 
 /** Everything that can be sent besides text. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AttachmentSheet(
     isGroup: Boolean,
@@ -123,7 +120,7 @@ fun AttachmentSheet(
         }
     }
 
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Sheet(onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             SheetRow(Icons.Outlined.PhotoLibrary, stringResource(R.string.gallery)) {
                 gallery.launch(PickVisualMediaRequest(ImageAndVideo))

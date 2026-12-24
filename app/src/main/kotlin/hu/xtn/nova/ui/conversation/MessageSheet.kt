@@ -24,13 +24,10 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +46,7 @@ import hu.xtn.nova.data.MessageStatus
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.ViberReactions
 import hu.xtn.nova.ui.components.EmojiPicker
+import hu.xtn.nova.ui.components.Sheet
 
 enum class MessageAction(val icon: ImageVector, val label: Int) {
     RETRY(Icons.Rounded.Refresh, R.string.try_again),
@@ -81,7 +79,6 @@ private fun Message.actions(canWrite: Boolean, hasFile: Boolean): List<MessageAc
 }
 
 /** What can be done with the [message] that was long pressed. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessageSheet(
     message: Message,
@@ -93,7 +90,7 @@ fun MessageSheet(
     onDismiss: () -> Unit,
 ) {
     var showsAll by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Sheet(onDismiss) {
         if (showsAll) EmojiPicker(Modifier.fillMaxWidth().height(420.dp)) { onDismiss(); onReact(it) }
         else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             if (canWrite && message.token != null && !message.isDeleted) {

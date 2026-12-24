@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,11 +26,11 @@ import hu.xtn.nova.protocol.chat.SeenBy
 import hu.xtn.nova.ui.components.Avatar
 import hu.xtn.nova.ui.components.InfoRow
 import hu.xtn.nova.ui.components.SectionTitle
+import hu.xtn.nova.ui.components.Sheet
 import hu.xtn.nova.ui.components.formatDateTime
 import java.io.IOException
 
 /** When a message was sent, who has seen it and who reacted to it. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessageInfoSheet(
     message: Message,
@@ -49,7 +47,7 @@ fun MessageInfoSheet(
             null
         }
     }
-    ModalBottomSheet(onDismiss) {
+    Sheet(onDismiss, opensFully = false) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             InfoRow(stringResource(R.string.status_sent), formatDateTime(context, message.sentAt))
             message.deliveredAt?.let { InfoRow(stringResource(R.string.status_delivered), formatDateTime(context, it)) }

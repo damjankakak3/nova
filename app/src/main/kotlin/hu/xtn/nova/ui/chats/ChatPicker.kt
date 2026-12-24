@@ -10,11 +10,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,16 +26,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.xtn.nova.R
 import hu.xtn.nova.ui.LocalSession
 import hu.xtn.nova.ui.components.Avatar
+import hu.xtn.nova.ui.components.Sheet
 
 /** Asks which chats something should be sent to. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatPicker(onPicked: (chatIds: List<Long>) -> Unit, onDismiss: () -> Unit, onlyGroups: Boolean = false) {
     val session = LocalSession.current
     val chats by remember { session.database.chats().observeSummaries() }.collectAsStateWithLifecycle(emptyList())
     var query by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf(emptySet<Long>()) }
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Sheet(onDismiss) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

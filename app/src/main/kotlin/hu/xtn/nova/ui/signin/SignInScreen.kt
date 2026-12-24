@@ -26,15 +26,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +55,7 @@ import hu.xtn.nova.R
 import hu.xtn.nova.account.Country
 import hu.xtn.nova.container
 import hu.xtn.nova.protocol.account.CodeChannel
+import hu.xtn.nova.ui.components.Sheet
 import hu.xtn.nova.ui.components.TextDialog
 import kotlinx.coroutines.delay
 
@@ -211,14 +209,13 @@ private fun ContinueButton(state: SignInState, onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CountrySheet(onSelect: (Country) -> Unit, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     val matches = remember(query) {
         Country.all.filter { it.name.contains(query, ignoreCase = true) || it.callingCode.startsWith(query.removePrefix("+")) }
     }
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Sheet(onDismiss) {
         OutlinedTextField(
             query,
             { query = it },

@@ -34,12 +34,10 @@ import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,6 +74,7 @@ import hu.xtn.nova.ui.LocalSession
 import hu.xtn.nova.ui.chats.photo
 import hu.xtn.nova.ui.chats.title
 import hu.xtn.nova.ui.components.Avatar
+import hu.xtn.nova.ui.components.Sheet
 import hu.xtn.nova.ui.components.formatDuration
 import hu.xtn.nova.ui.people.PersonRow
 import kotlinx.coroutines.delay
@@ -300,7 +299,6 @@ private fun Controls(call: Call, state: CallState, onCamera: (isOn: Boolean) -> 
     }
 
 /** Rings members of the group who are not in the call. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InviteButton(call: GroupCall, state: CallState) {
     val session = LocalSession.current
@@ -309,7 +307,7 @@ private fun InviteButton(call: GroupCall, state: CallState) {
     if (!isOpen) return
     val members by remember { session.database.contacts().observeMembers(call.chatId) }.collectAsStateWithLifecycle(emptyList())
     val present = state.people.filter { it.presence in setOf(CallPerson.Presence.HERE, CallPerson.Presence.CONNECTING) }.map { it.memberId }.toSet()
-    ModalBottomSheet({ isOpen = false }) {
+    Sheet({ isOpen = false }, opensFully = false) {
         members.filter { it.memberId !in present && it.memberId != session.account.memberId }.forEach { member ->
             PersonRow(
                 Contact(member.memberId, name = member.name.orEmpty(), photoId = member.photoId.orEmpty()),
