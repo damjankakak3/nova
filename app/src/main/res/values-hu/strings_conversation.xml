@@ -6,6 +6,7 @@
     <string name="edited">szerkesztve</string>
     <string name="forwarded">Továbbítva</string>
     <string name="download">Letöltés</string>
+    <string name="compressing">Tömörítés: %1$d%%</string>
     <string name="play">Lejátszás</string>
     <string name="pause">Szünet</string>
     <string name="back_10_seconds">10 másodperc vissza</string>

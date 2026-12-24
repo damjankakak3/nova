@@ -44,7 +44,8 @@ import kotlinx.coroutines.withContext
 
 /** How far the up- or download of a message's file is. */
 sealed interface Transfer {
-    data class Running(val progress: Float) : Transfer
+    /** A video may be made smaller before it is uploaded. [progress] is that of the current step. */
+    data class Running(val progress: Float, val isCompressing: Boolean = false) : Transfer
     data object Failed : Transfer
 }
 
@@ -93,7 +94,7 @@ class MediaService(
             // Read anew each time, as a video that has been made smaller is not to be done again.
             val message = messages.find((entry.action as PendingAction.SendMessage).messageId) ?: return outbox.remove(entry.id)
             try {
-                track(message.id) { progress -> slots.withPermit { upload(message, isForCommunity, progress) } }
+                track(message.id) { report -> slots.withPermit { upload(message, isForCommunity, report) } }
                 outbox.setReady(entry.id)
                 return
             } catch (failure: IOException) {
@@ -106,24 +107,25 @@ class MediaService(
         }
     }
 
-    private suspend fun upload(message: Message, isForCommunity: Boolean, onProgress: (Float) -> Unit) {
-        val current = compressed(message)
+    private suspend fun upload(message: Message, isForCommunity: Boolean, report: (Transfer.Running) -> Unit) {
+        val current = compressed(message) { report(Transfer.Running(it, isCompressing = true)) }
+        report(Transfer.Running(0f))
         val local = files[checkNotNull(current.localFile)]
         val file = checkNotNull(current.content.remoteFile)
         val thumbnail = if (file.kind == FileKind.VIDEO) withContext(Dispatchers.IO) { Thumbnails.firstFrame(local)?.let(Thumbnails::large) } else null
-        val uploaded = server.upload(local, file.kind, files.scratch(), thumbnail, isForCommunity, onProgress)
+        val uploaded = server.upload(local, file.kind, files.scratch(), thumbnail, isForCommunity) { report(Transfer.Running(it)) }
         messages.updateContent(message.id, current.content.withFile(uploaded.copy(name = file.name)))
     }
 
     /** Replaces the video of [message] by a smaller one if that is worth it. */
-    private suspend fun compressed(message: Message): Message {
+    private suspend fun compressed(message: Message, onProgress: (Float) -> Unit): Message {
         val content = message.content as? MessageContent.Video ?: return message
         val original = files[checkNotNull(message.localFile)]
         val size = withContext(Dispatchers.IO) { videos.measure(original) }
         if (size == null || !videos.isWorthIt(original, size)) return message
         val name = files.newName("mp4")
         try {
-            videos.compress(original, size, files[name])
+            videos.compress(original, size, files[name], onProgress)
         } catch (failure: IOException) {
             if (original.length() > MAX_DOCUMENT_SIZE) throw FileTooLarge()
             Log.w("Nova", "a video is sent as it is", failure)
@@ -177,7 +179,7 @@ class MediaService(
     suspend fun fetch(message: Message): Message? = message.content.remoteFile?.let { fetch(message, it) }
 
     private suspend fun fetch(message: Message, file: RemoteFile): Message? = try {
-        track(message.id) { progress -> slots.withPermit { download(message, file, progress) } }
+        track(message.id) { report -> slots.withPermit { download(message, file) { report(Transfer.Running(it)) } } }
         messages.find(message.id)
     } catch (failure: IOException) {
         Log.i("Nova", "a download failed", failure)
@@ -213,11 +215,11 @@ class MediaService(
         }
     }
 
-    private suspend fun track(messageId: Long, transfer: suspend (onProgress: (Float) -> Unit) -> Unit) {
+    private suspend fun track(messageId: Long, transfer: suspend (report: (Transfer.Running) -> Unit) -> Unit) {
         fun set(state: Transfer?) = _transfers.update { if (state == null) it - messageId else it + (messageId to state) }
         set(Transfer.Running(0f))
         try {
-            awake.during { transfer { set(Transfer.Running(it)) } }
+            awake.during { transfer(::set) }
             set(null)
         } catch (failure: IOException) {
             set(Transfer.Failed)

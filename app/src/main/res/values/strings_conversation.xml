@@ -6,6 +6,7 @@
     <string name="edited">edited</string>
     <string name="forwarded">Forwarded</string>
     <string name="download">Download</string>
+    <string name="compressing">Compressing %1$d%%</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="back_10_seconds">Back 10 seconds</string>

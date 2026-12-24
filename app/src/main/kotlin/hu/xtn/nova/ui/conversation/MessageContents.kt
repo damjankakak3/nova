@@ -75,6 +75,7 @@ import hu.xtn.nova.protocol.chat.stickerUrl
 import hu.xtn.nova.ui.components.formatDuration
 import hu.xtn.nova.ui.components.formatSpeed
 import java.io.File
+import kotlin.math.roundToInt
 
 /** Shows what a message contains. [footer] is its time and status. */
 @Composable
@@ -212,7 +213,7 @@ private fun Thumbnail(message: Message, model: Any?) {
 @Composable
 private fun MediaOverlay(message: Message, isHere: Boolean, transfer: Transfer?, durationMs: Long?) {
     when {
-        transfer is Transfer.Running -> OverlayCircle { ProgressRing(transfer.progress, Color.White) }
+        transfer is Transfer.Running -> RunningTransfer(transfer)
         !isHere -> OverlayCircle { Icon(Icons.Rounded.Download, stringResource(R.string.download), tint = Color.White) }
         durationMs != null -> OverlayCircle { Icon(Icons.Rounded.PlayArrow, stringResource(R.string.play), Modifier.size(30.dp), Color.White) }
     }
@@ -223,17 +224,26 @@ private fun MediaOverlay(message: Message, isHere: Boolean, transfer: Transfer?,
             size.takeIf { !isHere && it > 0 }?.let { Formatter.formatShortFileSize(LocalContext.current, it) },
         ).joinToString("  ")
         if (label.isNotEmpty()) {
-            Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.TopStart) {
-                Text(
-                    label,
-                    Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 7.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
-                )
-            }
+            Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.TopStart) { OverlayLabel(label) }
         }
     }
 }
+
+/** The ring fills while a file is on its way. Compressing comes before that, so it only spins and tells how far it is in words. */
+@Composable
+private fun RunningTransfer(transfer: Transfer.Running) =
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OverlayCircle { ProgressRing(if (transfer.isCompressing) 0f else transfer.progress, Color.White) }
+        if (transfer.isCompressing) OverlayLabel(stringResource(R.string.compressing, (transfer.progress * 100).roundToInt()))
+    }
+
+@Composable
+private fun OverlayLabel(text: String) = Text(
+    text,
+    Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 7.dp, vertical = 2.dp),
+    style = MaterialTheme.typography.labelSmall,
+    color = Color.White,
+)
 
 @Composable
 private fun OverlayCircle(content: @Composable () -> Unit) =
