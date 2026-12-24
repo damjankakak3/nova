@@ -203,7 +203,7 @@ fun VideoPage(file: File, isCurrent: Boolean, showsControls: Boolean, onTap: () 
             },
             onRelease = { it.player = null },
         )
-        Gestures(playback, onTap)
+        Gestures(playback, showsHints = !showsControls, onTap)
         AnimatedVisibility(showsControls, enter = fadeIn(), exit = fadeOut()) {
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(Icons.Rounded.Replay10, stringResource(R.string.back_10_seconds), 52) { playback.skip(-SKIP_MS) }
@@ -220,7 +220,7 @@ fun VideoPage(file: File, isCurrent: Boolean, showsControls: Boolean, onTap: () 
 
 /** A tap shows or hides the controls, a double tap skips towards its side, and holding plays faster. */
 @Composable
-private fun Gestures(playback: VideoPlayback, onTap: () -> Unit) {
+private fun Gestures(playback: VideoPlayback, showsHints: Boolean, onTap: () -> Unit) {
     val currentOnTap by rememberUpdatedState(onTap)
     var skipped by remember { mutableStateOf<Skip?>(null) }
     LaunchedEffect(skipped) {
@@ -244,7 +244,7 @@ private fun Gestures(playback: VideoPlayback, onTap: () -> Unit) {
             )
         },
     ) {
-        skipped?.let {
+        skipped?.takeIf { showsHints }?.let {
             val side = if (it.isForward) Alignment.CenterEnd else Alignment.CenterStart
             Hint(if (it.isForward) Icons.Rounded.Forward10 else Icons.Rounded.Replay10, Modifier.align(side).padding(horizontal = 32.dp))
         }
