@@ -3,6 +3,7 @@ package hu.xtn.nova.ui.signin
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -132,6 +133,7 @@ class SignInViewModel(private val container: AppContainer, country: Country) : V
                 step()
                 null
             } catch (refusal: RegistrationRefused) {
+                Log.w("Nova", refusal.message.orEmpty())
                 refusal.reason.message()
             } catch (_: WrongPassword) {
                 R.string.wrong_password

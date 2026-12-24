@@ -17,7 +17,7 @@
     <string name="send_sms">SMS küldése</string>
     <string name="call_me">Hívást kérek</string>
     <string name="change_number">Másik szám</string>
-    <string name="number_blocked">A Viber nem fogadja el ezt a számot.</string>
+    <string name="number_blocked">A Viber elutasította ennek a számnak a regisztrációját.</string>
     <string name="wrong_number">Hibás szám.</string>
     <string name="wrong_code">Hibás kód.</string>
     <string name="wrong_pin">Hibás PIN-kód.</string>

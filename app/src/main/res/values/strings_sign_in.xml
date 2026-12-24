@@ -17,7 +17,7 @@
     <string name="send_sms">Send text message</string>
     <string name="call_me">Call me</string>
     <string name="change_number">Change number</string>
-    <string name="number_blocked">Viber does not accept this number.</string>
+    <string name="number_blocked">Viber refused to register this number.</string>
     <string name="wrong_number">Wrong number.</string>
     <string name="wrong_code">Wrong code.</string>
     <string name="wrong_pin">Wrong PIN.</string>
