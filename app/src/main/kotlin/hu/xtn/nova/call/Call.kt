@@ -41,6 +41,8 @@ data class CallState(
     val isMicrophoneOn: Boolean = true,
     val camera: Camera? = null,
     val connectedAt: Long? = null,
+    /** Null until it has been measured. */
+    val quality: CallQuality? = null,
     /** Set once the call has ended. */
     val end: CallEnd? = null,
 )
@@ -92,6 +94,12 @@ abstract class Call(
         scope.launch {
             delay(RINGING_MS)
             if (state.value.phase in setOf(CallPhase.RINGING, CallPhase.CALLING)) end(CallEnd.NO_ANSWER, HangUpReason.TIMEOUT)
+        }
+        scope.launch {
+            while (state.value.phase != CallPhase.ENDED) {
+                delay(MEASURING_INTERVAL_MS)
+                if (state.value.phase == CallPhase.CONNECTED) step { media?.quality()?.let { quality -> update { it.copy(quality = quality) } } }
+            }
         }
     }
 
@@ -225,6 +233,7 @@ abstract class Call(
     companion object {
         private const val RINGING_MS = 60_000L
         private const val PATIENCE_MS = 3_000L
+        private const val MEASURING_INTERVAL_MS = 2_000L
         private const val MAX_RECONNECTIONS = 3
 
         fun endOf(status: CallStatus): CallEnd = when (status) {

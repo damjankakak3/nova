@@ -80,6 +80,9 @@ class ViberClient(
     private val _lastCheck = MutableStateFlow<ServerCheck?>(null)
 
     @Volatile
+    private var isInForeground = false
+
+    @Volatile
     private var connection: ViberConnection? = null
     private var job: Job? = null
 
@@ -107,10 +110,16 @@ class ViberClient(
 
     /**
      * Checks a connection that may have died unnoticed, or retries now instead of after the backoff.
-     * Call it when the network changes, the app is opened or a timer fires in the background.
+     * Call it when the network changes or a timer fires in the background.
      */
     fun wakeUp() {
         wakeUps.trySend(Unit)
+    }
+
+    /** Tells the server whether the app is being used. This also does what [wakeUp] does. */
+    fun setInForeground(isInForeground: Boolean) {
+        this.isInForeground = isInForeground
+        wakeUp()
     }
 
     /** Replaces the connection, because it runs over a network that is gone or to a server that is no longer wanted. */
@@ -215,7 +224,7 @@ class ViberClient(
 
     private suspend fun keepAlive() {
         val startedAt = System.nanoTime()
-        request(KeepAlive.request(System.currentTimeMillis(), store.communitiesCursor())) { it.type == KeepAlive.Reply.TYPE }
+        request(KeepAlive.request(System.currentTimeMillis(), store.communitiesCursor(), isInForeground)) { it.type == KeepAlive.Reply.TYPE }
         _lastCheck.value = ServerCheck(System.currentTimeMillis(), roundTripMs = (System.nanoTime() - startedAt) / 1_000_000)
     }
 

@@ -2,6 +2,8 @@ package hu.xtn.nova
 
 import android.content.Context
 import android.util.Log
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.backup.BackupService
 import hu.xtn.nova.call.CallService
@@ -30,11 +32,12 @@ import hu.xtn.nova.media.MediaService
 import hu.xtn.nova.media.VideoCompressor
 import hu.xtn.nova.media.VoiceRecorder
 import hu.xtn.nova.notification.Notifications
+import hu.xtn.nova.protocol.call.CallSignalsReply
 import hu.xtn.nova.protocol.chat.ResendRequested
 import hu.xtn.nova.protocol.client.ClientStore
 import hu.xtn.nova.protocol.client.CommunitiesUpdate
-import hu.xtn.nova.protocol.client.OfflineMessagesDelivered
 import hu.xtn.nova.protocol.client.ConnectionState
+import hu.xtn.nova.protocol.client.OfflineMessagesDelivered
 import hu.xtn.nova.protocol.client.ViberClient
 import hu.xtn.nova.protocol.media.MediaServer
 import hu.xtn.nova.protocol.media.MediaToken
@@ -92,7 +95,7 @@ class AccountSession(context: Context, val account: Account, private val setting
 
     /** Connects. Nothing is received before this. */
     fun start() {
-        for (type in listOf(OfflineMessagesDelivered.TYPE, ResendRequested.TYPE)) client.on(type) {} // nothing depends on them
+        for (type in listOf(OfflineMessagesDelivered.TYPE, ResendRequested.TYPE, CallSignalsReply.TYPE)) client.on(type) {} // nothing depends on them
         client.on(CommunitiesUpdate.TYPE) { counters.setCommunitiesCursor(CommunitiesUpdate.read(it).cursor) }
         contacts.register()
         presence.register()
@@ -114,6 +117,10 @@ class AccountSession(context: Context, val account: Account, private val setting
     private fun connect() {
         scope.launch {
             settings.settings.map { it.isConnected }.distinctUntilChanged().collect { if (it) client.start(scope) else client.stop() }
+        }
+        scope.launch {
+            val app = ProcessLifecycleOwner.get().lifecycle
+            app.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) }.distinctUntilChanged().collect(client::setInForeground)
         }
         scope.launch { settings.settings.map { it.server }.distinctUntilChanged().drop(1).collect { client.reconnect() } }
         scope.launch { network.network.map { it?.id }.distinctUntilChanged().drop(1).filterNotNull().collect { client.reconnect() } }

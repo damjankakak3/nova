@@ -67,6 +67,7 @@ import hu.xtn.nova.call.Call
 import hu.xtn.nova.call.CallEnd
 import hu.xtn.nova.call.CallPerson
 import hu.xtn.nova.call.CallPhase
+import hu.xtn.nova.call.CallQuality
 import hu.xtn.nova.call.CallState
 import hu.xtn.nova.call.GroupCall
 import hu.xtn.nova.call.SoundOutput
@@ -123,7 +124,8 @@ fun CallScreen(call: Call, isSmall: Boolean, onAnswer: (withVideo: Boolean) -> U
                 )
             }
             if (showsControls || !hidesControls) {
-                TopLine(title, statusOf(state), onLeave) { if (call is GroupCall && state.phase == CallPhase.CONNECTED) InviteButton(call, state) }
+                val quality = state.quality.takeIf { state.phase == CallPhase.CONNECTED }
+                TopLine(title, statusOf(state), quality, onLeave) { if (call is GroupCall && state.phase == CallPhase.CONNECTED) InviteButton(call, state) }
                 Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))).safeDrawingPadding().padding(vertical = 28.dp),
@@ -140,15 +142,33 @@ fun CallScreen(call: Call, isSmall: Boolean, onAnswer: (withVideo: Boolean) -> U
 }
 
 @Composable
-private fun TopLine(title: String, status: String, onLeave: () -> Unit, action: @Composable () -> Unit) = Box(
+private fun TopLine(title: String, status: String, quality: CallQuality?, onLeave: () -> Unit, action: @Composable () -> Unit) = Box(
     Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))).safeDrawingPadding().padding(8.dp),
 ) {
     IconButton(onLeave) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.minimize)) }
     Column(Modifier.align(Alignment.TopCenter).padding(horizontal = 56.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(status, style = MaterialTheme.typography.bodyMedium, color = Color(0xCCFFFFFF), textAlign = TextAlign.Center)
+        if (quality != null) QualityLine(quality)
     }
     Box(Modifier.align(Alignment.TopEnd)) { action() }
+}
+
+@Composable
+private fun QualityLine(quality: CallQuality) {
+    val level = stringResource(
+        when (quality.level) {
+            CallQuality.Level.EXCELLENT -> R.string.quality_excellent
+            CallQuality.Level.GOOD -> R.string.quality_good
+            CallQuality.Level.FAIR -> R.string.quality_fair
+            CallQuality.Level.POOR -> R.string.quality_poor
+        },
+    )
+    Text(
+        stringResource(R.string.call_quality, quality.roundTripMs, level),
+        style = MaterialTheme.typography.labelMedium,
+        color = if (quality.level == CallQuality.Level.POOR) Color(0xFFFF8A80) else Color(0x99FFFFFF),
+    )
 }
 
 /** The state of the call in words, or how long it has been going on. */

@@ -94,7 +94,7 @@ import hu.xtn.nova.ui.components.Avatar
 import hu.xtn.nova.ui.components.BackButton
 import hu.xtn.nova.ui.components.describe
 import hu.xtn.nova.ui.components.formatDay
-import hu.xtn.nova.ui.components.formatListTime
+import hu.xtn.nova.ui.components.presenceText
 import hu.xtn.nova.ui.navigation.ChatInfoRoute
 import hu.xtn.nova.ui.navigation.ConversationRoute
 import hu.xtn.nova.ui.navigation.MediaViewerRoute
@@ -422,7 +422,6 @@ private fun ConversationBar(partner: Partner?, viewModel: ConversationViewModel,
                 val title = if (chat.isGroup) chat.title.ifEmpty { stringResource(R.string.group) }
                 else partner.contact?.displayName?.ifEmpty { null } ?: stringResource(R.string.unknown_person)
                 val photo = (if (chat.isGroup) chat.iconId else partner.contact?.photoId)?.ifEmpty { null }?.let(::ViberPhoto)
-                val lastOnline = presence?.lastOnlineMs
                 val connection by LocalSession.current.client.state.collectAsStateWithLifecycle()
                 val subtitle = when {
                     connection !is ConnectionState.Online -> connectionStatus()
@@ -430,9 +429,7 @@ private fun ConversationBar(partner: Partner?, viewModel: ConversationViewModel,
                         typing.mapNotNull { partner.nameOf(it.memberId)?.substringBefore(' ') }.joinToString() + " " + stringResource(R.string.typing)
                     typing.isNotEmpty() -> stringResource(R.string.typing)
                     chat.isGroup -> pluralStringResource(R.plurals.members, partner.members.size, partner.members.size)
-                    presence?.isOnline == true -> stringResource(R.string.online)
-                    lastOnline != null -> stringResource(R.string.last_online, formatListTime(LocalContext.current, lastOnline))
-                    else -> null
+                    else -> presenceText(presence)
                 }
                 Row(
                     Modifier.fillMaxWidth().clickable { navController.navigate(ChatInfoRoute(chat.id)) }.padding(vertical = 6.dp),

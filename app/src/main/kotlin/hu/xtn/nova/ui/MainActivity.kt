@@ -53,11 +53,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        container.session.value?.client?.wakeUp()
-    }
-
     private fun drawBehindSystemBars(isDark: Boolean) {
         val transparent = android.graphics.Color.TRANSPARENT
         val style = if (isDark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)

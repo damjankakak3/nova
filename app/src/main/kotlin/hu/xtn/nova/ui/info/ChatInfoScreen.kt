@@ -77,6 +77,7 @@ import hu.xtn.nova.ui.components.SectionTitle
 import hu.xtn.nova.ui.components.SettingRow
 import hu.xtn.nova.ui.components.TextDialog
 import hu.xtn.nova.ui.components.formatTimer
+import hu.xtn.nova.ui.components.presenceText
 import hu.xtn.nova.ui.conversation.saveContact
 import hu.xtn.nova.ui.conversation.share
 import hu.xtn.nova.ui.conversation.start
@@ -110,6 +111,7 @@ private fun ChatInfoScreen(chatId: Long, navController: NavController) {
     val scope = rememberCoroutineScope()
     val viewModel = sessionViewModel { ChatInfoViewModel(it, chatId) }
     val state by viewModel.info.collectAsStateWithLifecycle()
+    val presence by viewModel.presence.collectAsStateWithLifecycle()
     val isBusy by viewModel.requests.isBusy.collectAsStateWithLifecycle()
     val snackbar = viewModel.requests.rememberSnackbar()
     var dialog by remember { mutableStateOf<Dialog?>(null) }
@@ -129,7 +131,7 @@ private fun ChatInfoScreen(chatId: Long, navController: NavController) {
         val title = if (chat.isGroup) chat.title.ifEmpty { stringResource(R.string.group) }
         else info.contact?.displayName?.ifEmpty { null } ?: stringResource(R.string.unknown_person)
         LazyColumn(contentPadding = padding) {
-            item { Header(info, title) }
+            item { Header(info, title, presenceText(presence)) }
             item { if (isBusy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
             item {
                 SettingRow(
@@ -217,7 +219,7 @@ private fun ChatInfoScreen(chatId: Long, navController: NavController) {
 }
 
 @Composable
-private fun Header(info: ChatInfo, title: String) = Column(
+private fun Header(info: ChatInfo, title: String, presence: String?) = Column(
     Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -225,6 +227,7 @@ private fun Header(info: ChatInfo, title: String) = Column(
     val photoId = if (info.chat.isGroup) info.chat.iconId else info.contact?.photoId.orEmpty()
     Avatar(title, photoId.ifEmpty { null }?.let(::ViberPhoto), size = 104.dp, isGroup = info.chat.isGroup)
     Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+    presence?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     info.contact?.let { contact ->
         SelectionContainer {
             Text(

@@ -9,10 +9,13 @@ import hu.xtn.nova.data.GroupRole
 import hu.xtn.nova.data.MemberWithContact
 import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.MessageType
+import hu.xtn.nova.protocol.contact.Presence
 import hu.xtn.nova.ui.Requests
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -47,6 +50,10 @@ class ChatInfoViewModel(private val session: AccountSession, private val chatId:
     ) { chat, contact, members, media ->
         ChatInfo(chat, contact, members, media, members.firstOrNull { it.memberId == ownId }?.role ?: GroupRole.MEMBER)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val presence: StateFlow<Presence?> = database.chats().observe(chatId).map { it?.memberId }.distinctUntilChanged()
+        .flatMapLatest { if (it == null) flowOf(null) else session.presence.observe(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
         requests.run { database.chats().find(chatId)?.groupId?.let { session.groups.refresh(it) } }

@@ -76,7 +76,12 @@ class DialReply(val token: Long, val status: CallStatus) {
     }
 }
 
-/** Sends [signals] to the other end of a call. The server confirms them, which needs no reaction. */
+/** Confirms [sendCallSignals], which needs no reaction. */
+object CallSignalsReply {
+    const val TYPE = 803
+}
+
+/** Sends [signals] to the other end of a call. Answered by [CallSignalsReply]. */
 fun sendCallSignals(
     sequence: Long,
     token: Long,

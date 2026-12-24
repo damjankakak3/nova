@@ -26,4 +26,9 @@
     <string name="microphone_needed">A híváshoz kell a mikrofon</string>
     <string name="missed">Nem fogadott</string>
     <string name="add_people">Résztvevők hívása</string>
+    <string name="call_quality">%1$d ms · %2$s</string>
+    <string name="quality_excellent">Kiváló</string>
+    <string name="quality_good">Jó</string>
+    <string name="quality_fair">Közepes</string>
+    <string name="quality_poor">Gyenge</string>
 </resources>

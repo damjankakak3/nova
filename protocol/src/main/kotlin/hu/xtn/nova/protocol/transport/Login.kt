@@ -117,11 +117,12 @@ internal object Login {
 object KeepAlive {
     private const val REQUEST = 6
 
-    fun request(timestampMs: Long, communitiesCursor: Long): Frame = frame(REQUEST) {
+    /** [isInForeground] is what makes an account online for the others. */
+    fun request(timestampMs: Long, communitiesCursor: Long, isInForeground: Boolean): Frame = frame(REQUEST) {
         u8(0x10).u8(0)
         u64(timestampMs)
         u64(communitiesCursor)
-        u8(1) // app mode
+        u8(if (isInForeground) 0 else 1)
         u16(Login.KEEP_ALIVE_MS)
         repeat(6) { u32(0) }
     }

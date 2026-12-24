@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import org.webrtc.AudioTrack
 import org.webrtc.Camera2Enumerator
 import org.webrtc.DataChannel
@@ -50,6 +51,7 @@ class CallMedia(private val context: Context, private val isConference: Boolean,
     private val factory = createFactory()
     private val microphone = factory.createAudioSource(MediaConstraints())
     private val microphoneTrack: AudioTrack = factory.createAudioTrack("microphone", microphone)
+    private val meter = QualityMeter()
     private val connection = checkNotNull(factory.createPeerConnection(configuration(emptyList(), true), Observer())) { "no connection" }
     private var dataChannel: DataChannel? = null
     private val _camera = MutableStateFlow<Camera?>(null)
@@ -165,6 +167,12 @@ class CallMedia(private val context: Context, private val isConference: Boolean,
             }
         }
         sender.parameters = parameters
+    }
+
+    /** Null if there is nothing to tell yet. Gives up soon, as whatever else happens to the call waits for this. */
+    suspend fun quality(): CallQuality? = withTimeoutOrNull(1_000) {
+        val report = suspendCancellableCoroutine { continuation -> connection.getStats { continuation.resume(it) } }
+        meter.measure(report)
     }
 
     fun close() {

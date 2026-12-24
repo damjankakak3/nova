@@ -11,7 +11,7 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 | Polls: making, voting, options that arrive separately | attachment sheet | all but receiving one |
 | Links with previews, in all three forms the official apps use | conversation | receiving |
 | Photos, videos, GIFs, files, voice and video messages | attachment sheet, composer | sent: photo, video, voice; received: all |
-| Location, contact cards | attachment sheet | receiving |
+| Location, contact cards | attachment sheet | location, receiving |
 | Saving files to the phone, sharing them | message menu, viewer | saving |
 | Stopping an upload or download, sending again | conversation | uploads |
 | Finding a person by number, inviting by SMS | contacts | yes |
@@ -19,6 +19,7 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 | Groups: making, renaming, members, roles, joining by link | chat info, new group | all but joining |
 | Disappearing messages | chat info | receiving a change |
 | Voice and video calls, group calls, adding people | call screen | yes |
+| Delay and quality of a call | call screen | |
 | Server choice, reconnecting, state of the connection | settings, connection | yes |
 | Safety numbers, repairing broken sessions, asking for a message again | encryption, automatic | yes |
 | Linked devices | settings | |
