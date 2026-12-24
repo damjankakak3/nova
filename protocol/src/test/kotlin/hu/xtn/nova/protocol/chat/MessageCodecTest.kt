@@ -162,6 +162,14 @@ class MessageCodecTest {
     }
 
     @Test
+    fun `a video note has the extension that makes it round, whatever its file is called`() {
+        for (name in listOf("1a2b.mp4", "n", "")) {
+            val wire = encoder.message(MessageContent.VideoNote(RemoteFile(name = name, kind = FileKind.VIDEO), 4_200), groupId = null)
+            assertEquals("vptt", MessageInfo.decode(wire.info).file?.extension)
+        }
+    }
+
+    @Test
     fun `a GIF from the panel of the official app is not a link`() {
         val info = """{"Type":"image","URL":"https://media.example/a/giphy.gif?x=1","ClientInnerMessageType":"expressionPanelGif","ThumbnailWidth":200,"ThumbnailHeight":100}"""
         assertEquals(MessageContent.Gif("https://media.example/a/giphy.gif?x=1", width = 200, height = 100), content(WireContent(8, info = info)))

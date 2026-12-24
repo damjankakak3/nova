@@ -95,10 +95,11 @@ class MessageEncoder(private val ownMemberId: String) {
             durationMs = content.durationMs,
         )
 
+        // The official app shows any other extension as an ordinary video.
         is MessageContent.VideoNote -> file(
-            content.file, MediaType.VIDEO, ClientMediaType.VIDEO_NOTE, "VIDEO",
+            content.file.copy(name = content.file.name.substringBeforeLast('.').ifEmpty { "video_note" } + ".vptt"),
+            MediaType.VIDEO, ClientMediaType.VIDEO_NOTE, "VIDEO",
             picture = PictureInfo("video", VIDEO_NOTE_SIZE, VIDEO_NOTE_SIZE),
-            defaultName = "video_note.vptt",
             durationMs = content.durationMs,
         ) { it.copy(videoNote = VideoNoteInfo()) }
 
@@ -213,7 +214,7 @@ class MessageEncoder(private val ownMemberId: String) {
         type: String,
         text: String = "",
         picture: PictureInfo? = null,
-        defaultName: String,
+        defaultName: String = "",
         durationMs: Long = 0,
         complete: (MessageInfo) -> MessageInfo = { it },
     ): Draft {

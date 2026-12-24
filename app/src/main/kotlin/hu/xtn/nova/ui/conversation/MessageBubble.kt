@@ -2,6 +2,7 @@ package hu.xtn.nova.ui.conversation
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +68,7 @@ interface MessageActions {
 val LocalBubbleSpacing = staticCompositionLocalOf { BubbleSpacing.NORMAL }
 
 private val BubbleWidth = 300.dp
+private val ReactionsWidth = 84.dp
 private val Large = 18.dp
 private val Small = 5.dp
 
@@ -98,26 +100,26 @@ fun MessageBubble(
             }
             Spacer(Modifier.width(6.dp))
         }
-        Column(horizontalAlignment = if (isOwn) Alignment.End else Alignment.Start) {
-            Surface(
-                shape = shape,
-                color = bubbleColor(message),
-                contentColor = if (isOwn) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.widthIn(max = BubbleWidth).clip(shape)
-                    .combinedClickable(
-                        onLongClick = { actions.longClick(message) },
-                        onDoubleClick = { actions.react(message, ViberReactions.first()) }.takeIf { message.token != null && !message.isDeleted },
-                    ) { actions.click(message) },
-            ) {
-                Column(Modifier.width(IntrinsicSize.Max)) {
-                    if (isGroup && !isOwn && row.startsRun && message.hasBubble) SenderName(name)
-                    if (message.isForwarded && !message.isDeleted) ForwardedLabel()
-                    message.quote?.takeIf { !message.isDeleted }?.let { QuoteView(it, authorOf(it), actions::openQuoted) }
-                    content { MessageFooter(message) }
-                }
+        if (isOwn) ReactionChips(row.reactions, Alignment.End, Modifier.padding(end = 5.dp)) { actions.react(message, it) }
+        Surface(
+            shape = shape,
+            color = bubbleColor(message),
+            contentColor = if (isOwn) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface,
+            // The weight makes the bubble narrower where the reactions need the room.
+            modifier = Modifier.weight(1f, fill = false).widthIn(max = BubbleWidth).clip(shape)
+                .combinedClickable(
+                    onLongClick = { actions.longClick(message) },
+                    onDoubleClick = { actions.react(message, ViberReactions.first()) }.takeIf { message.token != null && !message.isDeleted },
+                ) { actions.click(message) },
+        ) {
+            Column(Modifier.width(IntrinsicSize.Max)) {
+                if (isGroup && !isOwn && row.startsRun && message.hasBubble) SenderName(name)
+                if (message.isForwarded && !message.isDeleted) ForwardedLabel()
+                message.quote?.takeIf { !message.isDeleted }?.let { QuoteView(it, authorOf(it), actions::openQuoted) }
+                content { MessageFooter(message) }
             }
-            if (row.reactions.isNotEmpty()) ReactionChips(row.reactions) { actions.react(message, it) }
         }
+        if (!isOwn) ReactionChips(row.reactions, Alignment.Start, Modifier.padding(start = 5.dp)) { actions.react(message, it) }
     }
 }
 
@@ -217,27 +219,28 @@ fun MessageFooter(message: Message, color: Color = MaterialTheme.colorScheme.onS
     }
 }
 
+/** The reactions beside a bubble, the most frequent one first. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReactionChips(reactions: List<Reaction>, onClick: (emoji: String) -> Unit) {
+private fun ReactionChips(reactions: List<Reaction>, alignment: Alignment.Horizontal, modifier: Modifier, onClick: (emoji: String) -> Unit) {
+    if (reactions.isEmpty()) return
     FlowRow(
-        Modifier.widthIn(max = BubbleWidth).padding(top = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier.widthIn(max = ReactionsWidth),
+        horizontalArrangement = Arrangement.spacedBy(3.dp, alignment),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         reactions.groupBy { it.emoji }.entries.sortedByDescending { it.value.size }.forEach { (emoji, those) ->
             val isOwn = those.any { it.memberId.isEmpty() }
-            Surface(
-                onClick = { onClick(emoji) },
-                shape = CircleShape,
-                color = if (isOwn) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Text(
-                    if (those.size > 1) "$emoji ${those.size}" else emoji,
-                    Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            Text(
+                if (those.size > 1) "$emoji ${those.size}" else emoji,
+                Modifier.clip(CircleShape)
+                    .background(if (isOwn) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable { onClick(emoji) }
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (isOwn) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
         }
     }
 }
