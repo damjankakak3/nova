@@ -33,3 +33,20 @@ class PresenceReply(val sequence: Long, val isAccepted: Boolean, val people: Lis
         }
     }
 }
+
+/** Shows the online status of this account to others, or hides it. Answered by [OnlineStatusReply]. */
+fun shareOnlineStatus(udid: ByteArray, isOn: Boolean): Frame = frame(179) {
+    raw(udid)
+    u8(if (isOn) 1 else 0)
+}
+
+class OnlineStatusReply(val isAccepted: Boolean) {
+    companion object {
+        const val TYPE = 180
+
+        fun read(body: ByteArray) = with(ByteReader(body)) {
+            skip(21) // udid and the setting
+            OnlineStatusReply(u8() == 1)
+        }
+    }
+}

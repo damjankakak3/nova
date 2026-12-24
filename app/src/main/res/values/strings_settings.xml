@@ -66,6 +66,8 @@
     <string name="roomy">Roomy</string>
     <string name="sample_question">Are you coming tonight?</string>
     <string name="sample_answer">Yes, I will be there at eight.</string>
+    <string name="invisible_mode">Invisible mode</string>
+    <string name="waiting_for_server">Waiting for the server</string>
     <string name="keep_deleted">Keep deleted messages</string>
     <string name="hide_address">Hide IP address in calls</string>
     <string name="app_lock">App lock</string>

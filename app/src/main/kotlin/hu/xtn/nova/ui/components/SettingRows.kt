@@ -61,8 +61,8 @@ fun SettingRow(
 }
 
 @Composable
-fun SwitchRow(label: String, isOn: Boolean, onChange: (Boolean) -> Unit, icon: ImageVector? = null) = SettingRow(
-    label, Modifier.toggleable(isOn, role = Role.Switch, onValueChange = onChange), icon,
+fun SwitchRow(label: String, isOn: Boolean, onChange: (Boolean) -> Unit, icon: ImageVector? = null, value: String = "") = SettingRow(
+    label, Modifier.toggleable(isOn, role = Role.Switch, onValueChange = onChange), icon, value,
 ) { Switch(isOn, onCheckedChange = null) }
 
 /** A page of settings under [title]. */

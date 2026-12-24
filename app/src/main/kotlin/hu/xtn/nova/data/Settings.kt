@@ -39,6 +39,10 @@ data class Settings(
 
     val sendsReadReceipts: Boolean = true,
     val sendsTyping: Boolean = true,
+    /** Hides from others when this account is online. */
+    val isInvisible: Boolean = false,
+    /** What the server knows of [isInvisible]. */
+    val isInvisibleOnServer: Boolean = false,
     /** Shows messages that their senders have deleted for everyone. */
     val keepsDeletedMessages: Boolean = false,
     /** Routes calls through Viber's servers, so that the other person does not learn this phone's address. */
@@ -72,6 +76,7 @@ class SettingsStore(context: Context) {
 
     fun restore(encoded: ByteArray) = update { json.decodeFromString(String(encoded)) }
 
+    @Synchronized
     fun update(change: (Settings) -> Settings) {
         val updated = change(_settings.value)
         _settings.value = updated

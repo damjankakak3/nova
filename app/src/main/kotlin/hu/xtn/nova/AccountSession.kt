@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -111,6 +112,7 @@ class AccountSession(context: Context, val account: Account, private val setting
         notifications.start(merge(inbox.arrivals, calls.missed))
         MessageTimers(account, client, database, contacts, messageStore, files, scope).start()
         ReadReceipts(account, client, database, settings, scope).start()
+        presence.start()
         scope.launch { client.state.collectLatest { if (it is ConnectionState.Online) catchUp() } }
         connect()
     }
@@ -122,7 +124,10 @@ class AccountSession(context: Context, val account: Account, private val setting
         }
         scope.launch {
             val app = ProcessLifecycleOwner.get().lifecycle
-            app.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) }.distinctUntilChanged().collect(client::setInForeground)
+            combine(app.currentStateFlow, settings.settings) { state, chosen ->
+                // An app in the background does not count as online, which hides the user until the server does.
+                state.isAtLeast(Lifecycle.State.STARTED) && (!chosen.isInvisible || chosen.isInvisibleOnServer)
+            }.distinctUntilChanged().collect(client::setInForeground)
         }
         scope.launch { settings.settings.map { it.server }.distinctUntilChanged().drop(1).collect { client.reconnect() } }
         scope.launch { network.network.map { it?.id }.distinctUntilChanged().drop(1).filterNotNull().collect { client.reconnect() } }

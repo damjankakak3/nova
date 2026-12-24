@@ -66,6 +66,8 @@
     <string name="roomy">Tágas</string>
     <string name="sample_question">Jössz ma este?</string>
     <string name="sample_answer">Igen, nyolcra ott vagyok.</string>
+    <string name="invisible_mode">Láthatatlan mód</string>
+    <string name="waiting_for_server">Várakozás a szerverre</string>
     <string name="keep_deleted">Törölt üzenetek megtartása</string>
     <string name="hide_address">IP-cím elrejtése hívásban</string>
     <string name="app_lock">Alkalmazászár</string>

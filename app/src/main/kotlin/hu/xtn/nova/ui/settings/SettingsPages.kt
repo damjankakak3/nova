@@ -8,11 +8,11 @@ import android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
 import android.provider.Settings.EXTRA_APP_PACKAGE
 import android.provider.Settings.EXTRA_CHANNEL_ID
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardReturn
 import androidx.compose.material.icons.outlined.Contrast
@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material.icons.outlined.Preview
 import androidx.compose.material.icons.outlined.RingVolume
 import androidx.compose.material.icons.outlined.Shield
@@ -113,6 +114,11 @@ fun PrivacyScreen(onBack: () -> Unit) = SettingsPage(stringResource(R.string.pri
     SwitchRow(
         stringResource(R.string.typing_status), settings.sendsTyping,
         { isOn -> change { it.copy(sendsTyping = isOn) } }, Icons.Outlined.Keyboard,
+    )
+    SwitchRow(
+        stringResource(R.string.invisible_mode), settings.isInvisible,
+        { isOn -> change { it.copy(isInvisible = isOn) } }, Icons.Outlined.PersonOff,
+        value = if (settings.isInvisible == settings.isInvisibleOnServer) "" else stringResource(R.string.waiting_for_server),
     )
     SwitchRow(
         stringResource(R.string.keep_deleted), settings.keepsDeletedMessages,

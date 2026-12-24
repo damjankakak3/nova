@@ -34,6 +34,7 @@ class AppContainer(private val context: Context) {
     /** Starts using [account]. The [preKeys] are those that were handed out before it was moved here. */
     suspend fun signIn(account: Account, phone: String = "", preKeys: List<PreKey> = emptyList()) {
         check(_session.value == null) { "already signed in" }
+        settings.update { it.copy(isInvisibleOnServer = false) } // that was another account
         val session = AccountSession(context, account, settings, network)
         session.database.keys().addPreKeys(preKeys.map(StoredPreKey::of))
         session.database.contacts().put(listOf(Contact(account.memberId, phone = phone)))
