@@ -54,7 +54,7 @@ enum class LinkSite(
             imageUrl = picture(link, fields.text("thumbnail_url")),
             site = this.title,
             player = player,
-            playerRatio = if (player.isEmpty()) 0f else ratio(link, fields),
+            ratio = if (player.isEmpty()) 0f else ratio(link, fields),
         )
         return preview.takeIf { it.title.isNotEmpty() || it.description.isNotEmpty() || it.imageUrl.isNotEmpty() || it.player.isNotEmpty() }
     }
@@ -89,26 +89,20 @@ enum class LinkSite(
         }
     }
 
+    private fun has(host: String) = hosts.any { host == it || host.endsWith(".$it") }
+
     companion object {
-        private const val AUDIO_RATIO = 1.75f
-        private val Link = Regex("""https?://[^\s<>"]+""", RegexOption.IGNORE_CASE)
+        /** Makes a card as high as the smaller players are, 152 dp. */
+        private const val AUDIO_RATIO = 1.89f
         private val PlayerAddress = Regex("""<iframe[^>]*\ssrc="([^"]+)"""")
         private val Paragraph = Regex("""<p\b[^>]*>(.*?)</p>""", RegexOption.DOT_MATCHES_ALL)
 
         /** The first link in [text] that leads to one of these sites. */
-        fun find(text: String): Pair<LinkSite, HttpUrl>? = Link.findAll(text).firstNotNullOfOrNull { match ->
-            val link = match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '\'').toHttpUrlOrNull()
+        fun find(text: String): Pair<LinkSite, HttpUrl>? = linksIn(text).firstNotNullOfOrNull { link ->
             // The front page of a site is not worth a preview.
-            if (link == null || link.encodedPath == "/") null else entries.firstOrNull { it.has(link.host) }?.let { it to link }
+            if (link.encodedPath == "/") null else entries.firstOrNull { it.has(link.host) }?.let { it to link }
         }
     }
-
-    private fun has(host: String) = hosts.any { host == it || host.endsWith(".$it") }
 }
 
 private fun JsonObject.text(name: String) = (get(name) as? JsonPrimitive)?.takeIf { it.isString || it.content != "null" }?.content?.trim().orEmpty()
-
-private fun plain(html: String) = unescaped(html.replace(Regex("<br ?/?>"), "\n").replace(Regex("<[^>]+>"), "")).trim()
-
-private fun unescaped(html: String) = html.replace(Regex("&#(\\d{1,6});")) { String(Character.toChars(it.groupValues[1].toInt())) }
-    .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&nbsp;", " ").replace("&mdash;", "\u2014").replace("&amp;", "&")

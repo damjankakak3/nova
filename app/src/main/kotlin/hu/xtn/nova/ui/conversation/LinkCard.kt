@@ -42,7 +42,7 @@ import hu.xtn.nova.protocol.chat.LinkPreview
 fun LinkCard(link: LinkPreview, onLongClick: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     val hasPlayer = link.player.isNotEmpty()
-    val ratio = if (hasPlayer) link.playerRatio else 16 / 9f
+    val ratio = if (link.ratio > 0) link.ratio.coerceIn(9 / 16f, 2f) else 16 / 9f
     var isPlaying by remember(link.player) { mutableStateOf(false) }
     Column(
         Modifier.padding(6.dp).width(if (ratio < 1) 218.dp else 288.dp).clip(MaterialTheme.shapes.small)
@@ -50,9 +50,9 @@ fun LinkCard(link: LinkPreview, onLongClick: () -> Unit) {
             .combinedClickable(onLongClick = onLongClick) { runCatching { uriHandler.openUri(link.url) } },
     ) {
         if (isPlaying) {
-            EmbeddedPlayer(link.player, Modifier.aspectRatio(ratio))
+            EmbeddedPlayer(link.player, isWide = ratio > 1, Modifier.aspectRatio(ratio))
         } else if (hasPlayer || link.imageUrl.isNotEmpty()) {
-            Box(Modifier.aspectRatio(ratio).background(Color.Black), contentAlignment = Alignment.Center) {
+            Box(Modifier.aspectRatio(ratio), contentAlignment = Alignment.Center) {
                 AsyncImage(link.imageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 if (hasPlayer) PlayButton { isPlaying = true }
             }

@@ -8,8 +8,10 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import coil3.video.VideoFrameDecoder
+import hu.xtn.nova.link.webClient
 import hu.xtn.nova.media.PhotoFetcherFactory
 import hu.xtn.nova.media.ViberPhotoKeyer
 import hu.xtn.nova.notification.ConnectionService
@@ -30,6 +32,7 @@ class NovaApp : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .components {
+            add(OkHttpNetworkFetcherFactory(webClient))
             add(ViberPhotoKeyer)
             add(PhotoFetcherFactory { id -> (container.session.value ?: throw IOException("signed out")).media.photo(id) })
             add(if (Build.VERSION.SDK_INT >= 28) AnimatedImageDecoder.Factory() else GifDecoder.Factory())

@@ -2,6 +2,8 @@ package hu.xtn.nova.ui.conversation
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.ActivityInfo
+import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -9,32 +11,25 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import hu.xtn.nova.ui.components.FullScreen
 
 /** The player of another site, which starts at once. Links in it open outside of Nova. */
 @Composable
-fun EmbeddedPlayer(address: String, modifier: Modifier = Modifier) {
+fun EmbeddedPlayer(address: String, isWide: Boolean, modifier: Modifier = Modifier) {
     val uriHandler = LocalUriHandler.current
     var page by remember { mutableStateOf<WebView?>(null) }
     var fullScreen by remember { mutableStateOf<FullScreenView?>(null) }
@@ -47,12 +42,28 @@ fun EmbeddedPlayer(address: String, modifier: Modifier = Modifier) {
     )
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { page?.onPause() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { page?.onResume() }
-    fullScreen?.let { shown ->
-        Dialog(shown.callback::onCustomViewHidden, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            HideSystemBars()
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
-                AndroidView({ shown.view.apply { (parent as? ViewGroup)?.removeView(this) } }, Modifier.fillMaxSize())
-            }
+    fullScreen?.let { FullScreenPlayer(it, isWide) }
+}
+
+/** Covers the whole app with the view that the player's page has made for this. */
+@Composable
+private fun FullScreenPlayer(shown: FullScreenView, isWide: Boolean) {
+    val activity = LocalActivity.current ?: return
+    val listItem = LocalPinnableContainer.current
+    BackHandler { shown.callback.onCustomViewHidden() }
+    FullScreen(true)
+    DisposableEffect(shown) {
+        val decor = activity.window.decorView as ViewGroup
+        val orientation = activity.requestedOrientation
+        // Turning the phone may move the message out of the list's view, which would end the player.
+        val pin = listItem?.pin()
+        shown.view.setBackgroundColor(Color.BLACK)
+        decor.addView(shown.view, ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        if (isWide) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose {
+            decor.removeView(shown.view)
+            activity.requestedOrientation = orientation
+            pin?.release()
         }
     }
 }
@@ -63,7 +74,7 @@ private class FullScreenView(val view: View, val callback: WebChromeClient.Custo
 private fun playerPage(context: Context, address: String, onLink: (String) -> Unit, onFullScreen: (FullScreenView?) -> Unit) = WebView(context).apply {
     // With the default the page would count as having no height, and the player with it.
     layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
-    setBackgroundColor(android.graphics.Color.BLACK)
+    setBackgroundColor(Color.BLACK)
     settings.javaScriptEnabled = true
     settings.domStorageEnabled = true
     settings.mediaPlaybackRequiresUserGesture = false
@@ -90,14 +101,3 @@ private fun page(address: String) = """
     <iframe src="${address.replace("&", "&amp;")}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen
         referrerpolicy="strict-origin-when-cross-origin"></iframe>
 """.trimIndent()
-
-@Composable
-private fun HideSystemBars() {
-    val window = (LocalView.current.parent as DialogWindowProvider).window
-    SideEffect {
-        WindowCompat.getInsetsController(window, window.decorView).run {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
-    }
-}

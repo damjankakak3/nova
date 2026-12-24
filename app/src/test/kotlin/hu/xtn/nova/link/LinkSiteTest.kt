@@ -35,7 +35,7 @@ class LinkSiteTest {
             read("https://youtu.be/abc?t=42", description),
         )
         val short = read("https://www.youtube.com/shorts/abc", description)!!
-        assertEquals(9 / 16f, short.playerRatio)
+        assertEquals(9 / 16f, short.ratio)
         assertEquals("https://i.ytimg.com/vi/abc/oar2.jpg", short.imageUrl)
     }
 
