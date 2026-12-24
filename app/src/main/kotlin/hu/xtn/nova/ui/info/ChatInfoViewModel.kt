@@ -63,8 +63,6 @@ class ChatInfoViewModel(private val session: AccountSession, private val chatId:
     fun setAdmin(memberId: String, isAdmin: Boolean) = withChat { session.groups.setAdmin(it, memberId, isAdmin) }
     fun remove(memberId: String) = withChat { session.groups.removeMember(it, memberId) }
     fun leave() = withChat { session.groups.leave(it) }
-    fun inviteLink(onLink: (String) -> Unit) = withChat { onLink(session.groups.inviteLink(it)) }
-    fun revokeInviteLink() = withChat { session.groups.revokeInviteLink(it) }
 
     fun openDirect(memberId: String, onOpened: (chatId: Long) -> Unit) = requests.run { onOpened(service.openDirect(memberId)) }
 

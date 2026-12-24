@@ -32,8 +32,6 @@ import hu.xtn.nova.protocol.e2e.SecureGroupReply
 import hu.xtn.nova.protocol.group.GroupChange
 import hu.xtn.nova.protocol.group.GroupCreated
 import hu.xtn.nova.protocol.group.GroupInfoReply
-import hu.xtn.nova.protocol.group.GroupInvite
-import hu.xtn.nova.protocol.group.GroupInviteRevoked
 import hu.xtn.nova.protocol.group.GroupJoined
 import hu.xtn.nova.protocol.group.GroupMember as MemberOnServer
 import hu.xtn.nova.protocol.group.GroupReply
@@ -41,13 +39,11 @@ import hu.xtn.nova.protocol.group.RecoveredGroups
 import hu.xtn.nova.protocol.group.changeGroupIcon
 import hu.xtn.nova.protocol.group.groupChangeAck
 import hu.xtn.nova.protocol.group.groupInfoQuery
-import hu.xtn.nova.protocol.group.groupInviteQuery
 import hu.xtn.nova.protocol.group.joinGroup
 import hu.xtn.nova.protocol.group.leaveGroup
 import hu.xtn.nova.protocol.group.recoverGroups
 import hu.xtn.nova.protocol.group.removeGroupMember
 import hu.xtn.nova.protocol.group.renameGroup
-import hu.xtn.nova.protocol.group.revokeGroupInvite
 import hu.xtn.nova.protocol.group.setGroupAdmin
 import hu.xtn.nova.protocol.wire.Frame
 import kotlinx.coroutines.CoroutineScope
@@ -158,22 +154,6 @@ class GroupService(
     suspend fun leave(chat: Chat) {
         request { leaveGroup(udid, chat.groupId!!, it) }
         chats.setIsMember(chat.id, false)
-    }
-
-    suspend fun inviteLink(chat: Chat): String {
-        val sequence = client.nextSequence()
-        val reply = client.request(groupInviteQuery(chat.groupId!!, chat.title, sequence)) {
-            it.type == GroupInvite.TYPE && GroupInvite.read(it.body).sequence == sequence
-        }
-        return GroupInvite.read(reply.body).link ?: throw GroupRequestRefused(GroupReply.Status.NOT_ALLOWED)
-    }
-
-    suspend fun revokeInviteLink(chat: Chat) {
-        val sequence = client.nextSequence()
-        val reply = client.request(revokeGroupInvite(chat.groupId!!, sequence)) {
-            it.type == GroupInviteRevoked.TYPE && GroupInviteRevoked.read(it.body).sequence == sequence
-        }
-        if (!GroupInviteRevoked.read(reply.body).isAccepted) throw GroupRequestRefused(GroupReply.Status.NOT_ALLOWED)
     }
 
     /** Joins the group behind an invite link and returns its chat. */

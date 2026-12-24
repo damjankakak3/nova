@@ -16,9 +16,9 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 | Stopping an upload or download, sending again | conversation | uploads |
 | Finding a person by number, inviting by SMS | contacts | yes |
 | Message info: sent, delivered, read, seen by | message menu | sent, delivered |
-| Groups: making, renaming, members, roles, invite links, joining | chat info, new group | all but joining |
+| Groups: making, renaming, members, roles, joining by link | chat info, new group | all but joining |
 | Disappearing messages | chat info | receiving a change |
-| Voice and video calls, group calls, adding people | call screen | outgoing, one to one |
+| Voice and video calls, group calls, adding people | call screen | outgoing, also in a group |
 | Server choice, reconnecting, state of the connection | settings, connection | yes |
 | Safety numbers, repairing broken sessions, asking for a message again | encryption, automatic | yes |
 | Linked devices | settings | |
@@ -27,4 +27,8 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 Left out on purpose: the diagnostics card and call statistics, which were tools for development, and the hook
 for a GIF search, which never had a service behind it. GIFs come from the gallery or the keyboard.
 
-Not possible, or not known how: uploading a group picture, changing the own name or photo, unlinking a device, playing the old Speex voice messages.
+Not possible, or not known how: making invite links, uploading a group picture, changing the own name or photo, unlinking a device, playing the old Speex voice messages.
+
+Invite links: the server refuses message 487 for an encrypted group with status 6, whether it carries the real name or
+none, and the development client sent the same. The official app asks for the group's details on status 6 and tries again
+with a text from them. Its native library probably adds the group's key in the two fields that were sent empty.

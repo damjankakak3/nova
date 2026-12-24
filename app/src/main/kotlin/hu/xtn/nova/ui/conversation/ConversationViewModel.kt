@@ -94,6 +94,7 @@ class ConversationViewModel(
     private val messages = session.database.messages()
     private val limit = MutableStateFlow(PAGE)
     private val mode = MutableStateFlow<ComposerMode>(ComposerMode.New)
+    private var draftBeforeEdit = ""
     private val selected = MutableStateFlow(emptySet<Long>())
     private val unreadAfter = MutableStateFlow<Long?>(null)
     private val _jumps = Channel<Long>(Channel.CONFLATED)
@@ -170,7 +171,7 @@ class ConversationViewModel(
     }
 
     private fun saveDraft() {
-        val draft = if (mode.value is ComposerMode.Edit) "" else text.text.toString()
+        val draft = if (mode.value is ComposerMode.Edit) draftBeforeEdit else text.text.toString()
         act { service.setDraft(chatId, draft) }
     }
 
@@ -199,7 +200,7 @@ class ConversationViewModel(
         val current = mode.value
         if (typed.isEmpty()) return
         val mentions = findMentions(typed, state.value.partner?.members.orEmpty().values)
-        text.clearText()
+        if (current is ComposerMode.Edit) restoreDraft() else text.clearText()
         mode.value = ComposerMode.New
         act {
             if (current is ComposerMode.Edit) service.edit(current.message, typed, mentions)
@@ -248,12 +249,20 @@ class ConversationViewModel(
     fun reply(message: Message) = setMode(ComposerMode.Reply(message))
 
     fun edit(message: Message) {
+        setMode(ComposerMode.New)
+        draftBeforeEdit = text.text.toString()
         setMode(ComposerMode.Edit(message))
         text.setTextAndPlaceCursorAtEnd(message.text)
     }
 
+    /** What was being written before the edit began. */
+    private fun restoreDraft() {
+        text.setTextAndPlaceCursorAtEnd(draftBeforeEdit)
+        draftBeforeEdit = ""
+    }
+
     fun setMode(new: ComposerMode) {
-        if (mode.value is ComposerMode.Edit) text.clearText()
+        if (mode.value is ComposerMode.Edit) restoreDraft()
         mode.value = new
     }
 

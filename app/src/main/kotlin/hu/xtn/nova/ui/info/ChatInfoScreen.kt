@@ -1,6 +1,5 @@
 package hu.xtn.nova.ui.info
 
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,8 +21,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.GroupAdd
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Search
@@ -163,12 +160,6 @@ private fun ChatInfoScreen(chatId: Long, navController: NavController) {
                     SectionTitle(pluralStringResource(R.plurals.members, info.members.size, info.members.size))
                     if (info.isAdmin) {
                         SettingRow(stringResource(R.string.rename_group), Modifier.clickable { dialog = Dialog.RENAME }, Icons.Outlined.Edit)
-                        SettingRow(
-                            stringResource(R.string.invite_link),
-                            Modifier.clickable { viewModel.inviteLink { context.shareText(it) } },
-                            Icons.Outlined.Link,
-                        )
-                        SettingRow(stringResource(R.string.revoke_link), Modifier.clickable(onClick = viewModel::revokeInviteLink), Icons.Outlined.LinkOff)
                     }
                     SettingRow(stringResource(R.string.add_members), Modifier.clickable { navController.navigate(AddMembersRoute(chatId)) }, Icons.Outlined.GroupAdd)
                 }
@@ -318,6 +309,3 @@ private fun MemberRow(member: MemberWithContact, info: ChatInfo, viewModel: Chat
         }
     }
 }
-
-private fun android.content.Context.shareText(text: String) =
-    start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
