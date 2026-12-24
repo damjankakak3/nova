@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
+import android.view.TextureView
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,6 +43,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -68,7 +71,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
-import androidx.media3.ui.PlayerView
 import hu.xtn.nova.R
 import hu.xtn.nova.ui.components.formatDuration
 import hu.xtn.nova.ui.components.formatSpeed
@@ -88,6 +90,9 @@ class VideoPlayback(context: Context, file: File) {
         .setHandleAudioBecomingNoisy(true)
         .build()
 
+    /** The width of the picture by its height, once that is known. */
+    var ratio by mutableStateOf<Float?>(null)
+        private set
     var isPlaying by mutableStateOf(false)
         private set
     var hasEnded by mutableStateOf(false)
@@ -117,6 +122,7 @@ class VideoPlayback(context: Context, file: File) {
                 hasEnded = player.playbackState == Player.STATE_ENDED
                 isPlaying = player.playWhenReady && !hasEnded
                 durationMs = player.duration.coerceAtLeast(0)
+                player.videoSize.run { if (height > 0) ratio = width * pixelWidthHeightRatio / height }
                 refreshPosition()
             }
         })
@@ -193,17 +199,18 @@ fun VideoPage(file: File, isCurrent: Boolean, showsControls: Boolean, onTap: () 
         onDispose { onShown(null) }
     }
 
+    val zoom = remember(playback, LocalConfiguration.current.orientation) { Zoom { playback.ratio } }
     Box(Modifier.fillMaxSize(), Alignment.Center) {
-        AndroidView(
-            { PlayerView(it).apply { useController = false } },
-            Modifier.fillMaxSize(),
-            update = {
-                it.player = playback.player
-                it.keepScreenOn = playback.isPlaying
-            },
-            onRelease = { it.player = null },
-        )
-        Gestures(playback, showsHints = !showsControls, onTap)
+        Box(Modifier.fillMaxSize().zoomed(zoom), Alignment.Center) {
+            key(playback) {
+                AndroidView(
+                    { TextureView(it).also(playback.player::setVideoTextureView) },
+                    Modifier.aspectRatio(playback.ratio ?: 1f),
+                    update = { it.keepScreenOn = playback.isPlaying },
+                )
+            }
+        }
+        Gestures(playback, zoom, showsHints = !showsControls, onTap)
         AnimatedVisibility(showsControls, enter = fadeIn(), exit = fadeOut()) {
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(Icons.Rounded.Replay10, stringResource(R.string.back_10_seconds), 52) { playback.skip(-SKIP_MS) }
@@ -218,9 +225,9 @@ fun VideoPage(file: File, isCurrent: Boolean, showsControls: Boolean, onTap: () 
     }
 }
 
-/** A tap shows or hides the controls, a double tap skips towards its side, and holding plays faster. */
+/** A tap shows or hides the controls, a double tap skips towards its side, holding plays faster, and two fingers zoom. */
 @Composable
-private fun Gestures(playback: VideoPlayback, showsHints: Boolean, onTap: () -> Unit) {
+private fun Gestures(playback: VideoPlayback, zoom: Zoom, showsHints: Boolean, onTap: () -> Unit) {
     val currentOnTap by rememberUpdatedState(onTap)
     var skipped by remember { mutableStateOf<Skip?>(null) }
     LaunchedEffect(skipped) {
@@ -242,7 +249,7 @@ private fun Gestures(playback: VideoPlayback, showsHints: Boolean, onTap: () -> 
                 },
                 onTap = { currentOnTap() },
             )
-        },
+        }.zoomGestures(zoom),
     ) {
         skipped?.takeIf { showsHints }?.let {
             val side = if (it.isForward) Alignment.CenterEnd else Alignment.CenterStart

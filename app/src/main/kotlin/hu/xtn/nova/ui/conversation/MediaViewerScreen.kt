@@ -6,10 +6,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +37,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -50,12 +45,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -76,6 +70,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val BARS_TIME_MS = 3_000L
+private val Shade = Color.Black.copy(alpha = 0.7f)
 private val ViewableTypes = listOf(MessageType.PHOTO, MessageType.VIDEO, MessageType.VIDEO_NOTE, MessageType.GIF)
 
 /** Shows a photo or video, and by swiping the others of the same chat. */
@@ -128,8 +123,9 @@ private fun ViewerBars(shown: Message, playback: VideoPlayback?, onBack: () -> U
     val edges = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.4f))
-                .windowInsetsPadding(edges.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(4.dp),
+            Modifier.fillMaxWidth().background(TopShade)
+                .windowInsetsPadding(edges.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 28.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BackButton(onBack)
@@ -149,7 +145,7 @@ private fun ViewerBars(shown: Message, playback: VideoPlayback?, onBack: () -> U
         val caption = formatted(shown.text).text
         if (caption.isNotEmpty() || playback != null) {
             Column(
-                Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.4f))
+                Modifier.fillMaxWidth().background(BottomShade).padding(top = 28.dp)
                     .windowInsetsPadding(edges.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
             ) {
                 if (caption.isNotEmpty()) Text(caption, Modifier.padding(16.dp))
@@ -177,48 +173,24 @@ private fun MediaPage(shown: Message, isCurrent: Boolean, showsBars: Boolean, on
     }
 }
 
-/** Zooms with two fingers or a double tap. Swipes are left to the pager while the picture is not enlarged. */
+/** Zooms with two fingers or a double tap. */
 @Composable
 private fun ZoomableImage(model: Any, onTap: () -> Unit) {
     val currentOnTap by rememberUpdatedState(onTap)
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-
-    fun transform(zoom: Float, pan: Offset, width: Int, height: Int) {
-        scale = (scale * zoom).coerceIn(1f, 6f)
-        val maxX = width * (scale - 1) / 2
-        val maxY = height * (scale - 1) / 2
-        offset = Offset((offset.x + pan.x).coerceIn(-maxX, maxX), (offset.y + pan.y).coerceIn(-maxY, maxY))
-    }
-
+    var ratio by remember { mutableStateOf<Float?>(null) }
+    val zoom = remember(LocalConfiguration.current.orientation) { Zoom { ratio } }
     AsyncImage(
         model,
         null,
         Modifier.fillMaxSize()
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onDoubleTap = { transform(if (scale > 1f) 1 / scale else 2.5f, Offset.Zero, size.width, size.height) },
-                    onTap = { currentOnTap() },
-                )
-            }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    do {
-                        val event = awaitPointerEvent()
-                        if (event.changes.size > 1 || scale > 1f) {
-                            transform(event.calculateZoom(), event.calculatePan(), size.width, size.height)
-                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                        }
-                    } while (event.changes.any { it.pressed })
-                }
-            }
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationX = offset.x
-                translationY = offset.y
-            },
+            .pointerInput(zoom) { detectTapGestures(onDoubleTap = { zoom.toggle(it, size) }, onTap = { currentOnTap() }) }
+            .zoomGestures(zoom)
+            .zoomed(zoom),
+        onSuccess = { state -> ratio = state.result.image.run { width.toFloat() / height } },
         contentScale = ContentScale.Fit,
     )
 }
+
+/** The bars fade out towards the picture, as an edge would cut it in two. */
+private val TopShade = Brush.verticalGradient(0f to Shade, 0.6f to Shade.copy(alpha = 0.45f), 1f to Color.Transparent)
+private val BottomShade = Brush.verticalGradient(0f to Color.Transparent, 0.4f to Shade.copy(alpha = 0.45f), 1f to Shade)

@@ -20,7 +20,7 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 | Disappearing messages | chat info | receiving a change |
 | Voice and video calls, group calls, adding people | call screen | yes |
 | Delay and quality of a call | call screen | |
-| Video player with seeking, skipping, speed, sound and full screen | viewer | |
+| Video player with zoom, seeking, skipping, speed, sound and full screen | viewer | |
 | Swapping the two pictures of a video call, moving the small one into any corner | call screen | |
 | Server choice, reconnecting, state of the connection | settings, connection | yes |
 | Safety numbers, repairing broken sessions, asking for a message again | encryption, automatic | yes |
