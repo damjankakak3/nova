@@ -69,6 +69,7 @@ import hu.xtn.nova.ui.navigation.ContactsRoute
 import hu.xtn.nova.ui.navigation.ConversationRoute
 import hu.xtn.nova.ui.navigation.NewGroupRoute
 import hu.xtn.nova.ui.navigation.SearchRoute
+import hu.xtn.nova.ui.navigation.openTab
 import hu.xtn.nova.ui.sessionViewModel
 import hu.xtn.nova.ui.settings.StatusDot
 import hu.xtn.nova.ui.settings.connectionStatus
@@ -93,7 +94,7 @@ private fun ChatsScreen(navController: NavController, showsArchive: Boolean) {
         },
         floatingActionButton = {
             if (!showsArchive) {
-                FloatingActionButton({ navController.navigate(ContactsRoute) }) {
+                FloatingActionButton({ navController.openTab(ContactsRoute) }) {
                     Icon(Icons.Rounded.Edit, stringResource(R.string.new_message))
                 }
             }

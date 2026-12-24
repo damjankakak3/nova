@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -113,8 +113,18 @@ private fun TabBar(current: Tab, onSelect: (Tab) -> Unit) {
     }
 }
 
-private fun NavHostController.openTab(route: Any) = navigate(route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+/**
+ * Opens a tab as it was left. The chats lie below all other tabs, so they only need to be uncovered: to restore them would
+ * bring back what was just taken off them, and the tab would seem dead.
+ */
+fun NavController.openTab(route: Any) {
+    if (route == ChatsRoute) {
+        popBackStack<ChatsRoute>(inclusive = false, saveState = true)
+    } else {
+        navigate(route) {
+            popUpTo<ChatsRoute> { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 }
