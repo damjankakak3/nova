@@ -48,7 +48,7 @@ class CallActivity : ComponentActivity() {
         if (isGranted(Manifest.permission.RECORD_AUDIO)) onPermitted?.invoke()
         else Toast.makeText(this, R.string.microphone_needed, Toast.LENGTH_SHORT).show()
         onPermitted = null
-        if (calls?.current?.value == null && !isStarting) finish()
+        finishWithoutCall()
     }
     private var isStarting = false
 
@@ -69,7 +69,7 @@ class CallActivity : ComponentActivity() {
                         CallScreen(shown, isSmall, onAnswer = { answer(shown, it) }, onCamera = { switchCamera(shown, it) }, onLeave = ::leave)
                         LaunchedEffect(shown) { shown.state.collect(::offerSmallWindow) }
                     }
-                    LaunchedEffect(shown == null) { if (shown == null && onPermitted == null && !isStarting) finish() }
+                    LaunchedEffect(shown == null) { finishWithoutCall() }
                 }
             }
         }
@@ -101,9 +101,14 @@ class CallActivity : ComponentActivity() {
                 fail(failure)
             } finally {
                 isStarting = false
-                if (session.calls.current.value == null) finish()
+                finishWithoutCall()
             }
         }
+    }
+
+    /** Asks for the call itself, as a call that has just begun may not be on the screen yet. */
+    private fun finishWithoutCall() {
+        if (calls?.current?.value == null && onPermitted == null && !isStarting) finish()
     }
 
     private fun fail(failure: Exception) {
