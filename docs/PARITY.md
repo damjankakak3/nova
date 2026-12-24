@@ -15,7 +15,7 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 | Saving files to the phone, sharing them | message menu, viewer | saving |
 | Stopping an upload or download, sending again | conversation | uploads |
 | Finding a person by number, inviting by SMS | contacts | yes |
-| Message info: sent, delivered, read, seen by | message menu | sent, delivered |
+| Message info: sent, delivered, read, seen by | message menu | sent, delivered, read |
 | Groups: making, renaming, members, roles, joining by link | chat info, new group | all but joining |
 | Disappearing messages | chat info | receiving a change |
 | Voice and video calls, group calls, adding people | call screen | yes |
