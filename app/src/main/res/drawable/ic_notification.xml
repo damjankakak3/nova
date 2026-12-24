@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- An arrow on its way. The outline rounds its corners. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -6,5 +7,8 @@
     android:viewportHeight="24">
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M12,2 C12.8,8.7 15.3,11.2 22,12 C15.3,12.8 12.8,15.3 12,22 C11.2,15.3 8.7,12.8 2,12 C8.7,11.2 11.2,8.7 12,2 Z" />
+        android:pathData="M18.35,5.71 Q16.37,13.07 13.54,19.57 Q11.85,12.22 4.49,10.52 Q11.00,7.69 18.35,5.71 Z"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
 </vector>

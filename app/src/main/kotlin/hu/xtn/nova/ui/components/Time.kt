@@ -44,6 +44,9 @@ fun formatDay(context: Context, date: LocalDate): String {
 /** A length such as 1:05 or 1:02:03. */
 fun formatDuration(milliseconds: Long): String = DateUtils.formatElapsedTime(milliseconds / 1000).removePrefix("0")
 
+/** Such as 1×, or 1.5×. */
+fun formatSpeed(speed: Float): String = "${speed.toString().removeSuffix(".0")}×"
+
 private fun formatDate(at: Long): String =
     pattern(if (at.toLocalDate().year == LocalDate.now().year) "MMMd" else "yMMMd", at)
 

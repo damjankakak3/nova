@@ -11,9 +11,9 @@ import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.ReceivedToken
 import hu.xtn.nova.group.GroupService
 import hu.xtn.nova.protocol.chat.ChatAction
-import hu.xtn.nova.protocol.chat.ChatReadElsewhere
+import hu.xtn.nova.protocol.chat.ChatReadEvent
 import hu.xtn.nova.protocol.chat.DeliveryReceipt
-import hu.xtn.nova.protocol.chat.GroupReadElsewhere
+import hu.xtn.nova.protocol.chat.GroupReadEvent
 import hu.xtn.nova.protocol.chat.IncomingDeletion
 import hu.xtn.nova.protocol.chat.IncomingGroupReaction
 import hu.xtn.nova.protocol.chat.MessageContent
@@ -21,12 +21,12 @@ import hu.xtn.nova.protocol.chat.PlainDirectMessage
 import hu.xtn.nova.protocol.chat.PlainGroupMessage
 import hu.xtn.nova.protocol.chat.Quote
 import hu.xtn.nova.protocol.chat.WireContent
-import hu.xtn.nova.protocol.chat.chatReadElsewhereAck
+import hu.xtn.nova.protocol.chat.chatReadEventAck
 import hu.xtn.nova.protocol.chat.decodeMessage
 import hu.xtn.nova.protocol.chat.deletionAck
 import hu.xtn.nova.protocol.chat.deliveryReceiptAck
 import hu.xtn.nova.protocol.chat.groupReactionAck
-import hu.xtn.nova.protocol.chat.groupReadElsewhereAck
+import hu.xtn.nova.protocol.chat.groupReadEventAck
 import hu.xtn.nova.protocol.chat.resendRequest
 import hu.xtn.nova.protocol.client.ViberClient
 import hu.xtn.nova.protocol.crypto.DecryptionFailed
@@ -78,8 +78,8 @@ class Inbox(
         client.on(IncomingGroupReaction.TYPE) { receive(IncomingGroupReaction.read(it)) }
         client.on(IncomingDeletion.TYPE) { receive(IncomingDeletion.read(it)) }
         client.on(DeliveryReceipt.TYPE) { receive(DeliveryReceipt.read(it)) }
-        client.on(ChatReadElsewhere.TYPE) { receive(ChatReadElsewhere.read(it)) }
-        client.on(GroupReadElsewhere.TYPE) { receive(GroupReadElsewhere.read(it)) }
+        client.on(ChatReadEvent.TYPE) { receive(ChatReadEvent.read(it)) }
+        client.on(GroupReadEvent.TYPE) { receive(GroupReadEvent.read(it)) }
     }
 
     private suspend fun receive(incoming: IncomingDirectMessage) {
@@ -192,14 +192,19 @@ class Inbox(
         if (receipt.needsAck) client.send(deliveryReceiptAck(receipt.token))
     }
 
-    private suspend fun receive(event: ChatReadElsewhere) {
-        if (event.isRead) chats.findDirect(contacts.resolve(event.memberId))?.let { markRead(it.id, event.lastToken) }
-        client.send(chatReadElsewhereAck(udid, event))
+    private suspend fun receive(event: ChatReadEvent) {
+        chats.findDirect(contacts.resolve(event.memberId))?.let { onRead(it.id, event.lastToken, event.isReadBySelf, event.isReadByOthers) }
+        client.send(chatReadEventAck(udid, event))
     }
 
-    private suspend fun receive(event: GroupReadElsewhere) {
-        if (event.isRead) chats.findGroup(event.groupId)?.let { markRead(it.id, event.lastToken) }
-        client.send(groupReadElsewhereAck(udid, event))
+    private suspend fun receive(event: GroupReadEvent) {
+        chats.findGroup(event.groupId)?.let { onRead(it.id, event.lastToken, event.isReadBySelf, event.isReadByOthers) }
+        client.send(groupReadEventAck(udid, event))
+    }
+
+    private suspend fun onRead(chatId: Long, token: Long, bySelf: Boolean, byOthers: Boolean) {
+        if (bySelf) markRead(chatId, token)
+        if (byOthers) messages.advanceStatus(chatId, token, MessageStatus.READ, UNREAD)
     }
 
     private suspend fun markRead(chatId: Long, token: Long) = database.withTransaction {

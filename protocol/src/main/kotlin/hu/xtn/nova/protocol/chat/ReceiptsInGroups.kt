@@ -4,34 +4,37 @@ import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
 import hu.xtn.nova.protocol.wire.frame
 
-/** Marks a group as read up to the message [lastToken]. Answered by [GroupReadReply]. */
-fun groupRead(udid: ByteArray, groupId: Long, lastToken: Long, sequence: Long): Frame = frame(127) {
+/** Marks a group as read up to the message [lastToken] and tells the [senders]. Answered by [GroupReadReply]. */
+fun groupRead(udid: ByteArray, groupId: Long, lastToken: Long, senders: Collection<String>, hasTimer: Boolean, sequence: Long): Frame = frame(129) {
     raw(udid)
-    u32(sequence)
-    u16(0) // direct chats read
-    u16(0) // direct chats deleted
-    u16(1) // groups read
-    u64(lastToken)
     u64(groupId)
-    u16(0) // groups deleted
+    u32(READ_BY_SELF)
+    u64(lastToken)
+    u32(0) // position in a community
+    list(senders.toSortedSet()) { string(it) }
+    timerState(hasTimer)
+    u32(sequence)
 }
 
-class GroupReadReply(val sequence: Long, val isAccepted: Boolean) {
+class GroupReadReply(val lastToken: Long, val isAccepted: Boolean) {
     companion object {
-        const val TYPE = 144
+        const val TYPE = 130
 
         fun read(body: ByteArray) = with(ByteReader(body)) {
-            skip(20) // udid
-            val sequence = u32()
-            list(8) { u64() } // tokens
-            GroupReadReply(sequence, u8() == READ_ACCEPTED)
+            skip(28) // udid and group id
+            val isAccepted = u8() <= READ_ACCEPTED
+            GroupReadReply(lastToken = u64(), isAccepted)
         }
     }
 }
 
-/** This account read a group on another device. Confirm it with [groupReadElsewhereAck], also if not [isRead]. */
-class GroupReadElsewhere(val groupId: Long, val lastToken: Long, internal val flags: Long) {
-    val isRead: Boolean get() = flags and READ_FLAG != 0L && lastToken != 0L
+/**
+ * A group was read up to [lastToken], by the others or by this account on another device.
+ * Confirm it with [groupReadEventAck] in any case.
+ */
+class GroupReadEvent(val groupId: Long, val lastToken: Long, internal val flags: Long) {
+    val isReadBySelf: Boolean get() = isReadBySelf(flags)
+    val isReadByOthers: Boolean get() = isReadByOthers(flags)
 
     companion object {
         const val TYPE = 138
@@ -40,12 +43,12 @@ class GroupReadElsewhere(val groupId: Long, val lastToken: Long, internal val fl
             skip(20) // udid
             val groupId = u64()
             val flags = u32()
-            GroupReadElsewhere(groupId, lastToken = u64OrDefault(), flags)
+            GroupReadEvent(groupId, lastToken = u64OrDefault(), flags)
         }
     }
 }
 
-fun groupReadElsewhereAck(udid: ByteArray, event: GroupReadElsewhere): Frame = frame(131) {
+fun groupReadEventAck(udid: ByteArray, event: GroupReadEvent): Frame = frame(131) {
     raw(udid)
     u64(event.groupId)
     u64(event.lastToken)

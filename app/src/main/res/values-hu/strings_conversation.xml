@@ -8,6 +8,10 @@
     <string name="download">Letöltés</string>
     <string name="play">Lejátszás</string>
     <string name="pause">Szünet</string>
+    <string name="back_10_seconds">10 másodperc vissza</string>
+    <string name="forward_10_seconds">10 másodperc előre</string>
+    <string name="position">Lejátszási pozíció</string>
+    <string name="rotate">Elforgatás</string>
     <string name="missed_call">Nem fogadott hívás</string>
     <string name="no_answer">Nem vették fel</string>
     <string name="your_vote">A te szavazatod</string>

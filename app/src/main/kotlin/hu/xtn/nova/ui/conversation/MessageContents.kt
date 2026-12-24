@@ -73,6 +73,7 @@ import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.remoteFile
 import hu.xtn.nova.protocol.chat.stickerUrl
 import hu.xtn.nova.ui.components.formatDuration
+import hu.xtn.nova.ui.components.formatSpeed
 import java.io.File
 
 /** Shows what a message contains. [footer] is its time and status. */
@@ -283,7 +284,7 @@ private fun VoiceContent(
                 )
                 if (current != null) {
                     Text(
-                        "${current.speed.toString().removeSuffix(".0")}×",
+                        formatSpeed(current.speed),
                         Modifier.padding(start = 6.dp).clip(CircleShape).clickable(onClick = player::nextSpeed)
                             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelMedium,

@@ -8,6 +8,10 @@
     <string name="download">Download</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
+    <string name="back_10_seconds">Back 10 seconds</string>
+    <string name="forward_10_seconds">Forward 10 seconds</string>
+    <string name="position">Position</string>
+    <string name="rotate">Rotate</string>
     <string name="missed_call">Missed call</string>
     <string name="no_answer">No answer</string>
     <string name="your_vote">Your vote</string>

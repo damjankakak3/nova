@@ -136,6 +136,8 @@ data class MessageInChat(
 
 class StoredFile(val type: MessageType, val localFile: String)
 
+class ReadSender(val senderId: String, val hasTimer: Boolean)
+
 @Dao
 interface MessageDao {
     /** Returns -1 when the message is already stored. */
@@ -252,6 +254,15 @@ interface MessageDao {
 
     @Query("SELECT localFile FROM messages WHERE localFile IS NOT NULL")
     suspend fun localFiles(): List<String>
+
+    /** Whose messages were read, for telling them. */
+    @Query(
+        """
+        SELECT senderId, MAX(timerSeconds) > 0 AS hasTimer FROM messages
+        WHERE chatId = :chatId AND senderId <> '' AND token > :after AND token <= :upTo GROUP BY senderId
+        """,
+    )
+    suspend fun sendersBetween(chatId: Long, after: Long, upTo: Long): List<ReadSender>
 
     /** Starts the timer of disappearing messages once they have been read. */
     @Query(

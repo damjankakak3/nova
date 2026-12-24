@@ -1,6 +1,10 @@
 package hu.xtn.nova.ui.conversation
 
-import android.net.Uri
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -9,12 +13,18 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -36,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,12 +59,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import hu.xtn.nova.R
 import hu.xtn.nova.data.Message
@@ -63,18 +68,32 @@ import hu.xtn.nova.protocol.chat.remoteFile
 import hu.xtn.nova.ui.LocalSession
 import hu.xtn.nova.ui.components.BackButton
 import hu.xtn.nova.ui.components.DarkSystemBars
+import hu.xtn.nova.ui.components.FullScreen
 import hu.xtn.nova.ui.components.formatDateTime
 import hu.xtn.nova.ui.components.formatted
-import java.io.File
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+private const val BARS_TIME_MS = 3_000L
 private val ViewableTypes = listOf(MessageType.PHOTO, MessageType.VIDEO, MessageType.VIDEO_NOTE, MessageType.GIF)
 
 /** Shows a photo or video, and by swiping the others of the same chat. */
 @Composable
 fun MediaViewerScreen(messageId: Long, onBack: () -> Unit) {
     DarkSystemBars()
+    var showsBars by remember { mutableStateOf(true) }
+    var playback by remember { mutableStateOf<VideoPlayback?>(null) }
+    FullScreen(!showsBars)
+    LaunchedEffect(showsBars, playback?.isPlaying, playback?.actions) {
+        if (showsBars && playback?.isPlaying == true) {
+            delay(BARS_TIME_MS)
+            showsBars = false
+        }
+    }
+    val activity = LocalActivity.current
+    DisposableEffect(activity) { onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
+
     val session = LocalSession.current
     val media by produceState<List<Message>?>(null, messageId) {
         val dao = session.database.messages()
@@ -86,15 +105,18 @@ fun MediaViewerScreen(messageId: Long, onBack: () -> Unit) {
             val messages = media ?: return@Box
             val pager = rememberPagerState(messages.indexOfFirst { it.id == messageId }.coerceAtLeast(0)) { messages.size }
             HorizontalPager(pager, Modifier.fillMaxSize(), key = { messages[it].id }) { page ->
-                MediaPage(messages[page], isCurrent = page == pager.currentPage)
+                MediaPage(messages[page], isCurrent = page == pager.currentPage, showsBars, { showsBars = !showsBars }, { playback = it })
             }
-            messages.getOrNull(pager.currentPage)?.let { ViewerBars(it, onBack) }
+            AnimatedVisibility(showsBars, enter = fadeIn(), exit = fadeOut()) {
+                messages.getOrNull(pager.currentPage)?.let { ViewerBars(it, playback, onBack) }
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ViewerBars(shown: Message, onBack: () -> Unit) {
+private fun ViewerBars(shown: Message, playback: VideoPlayback?, onBack: () -> Unit) {
     val context = LocalContext.current
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
@@ -102,9 +124,12 @@ private fun ViewerBars(shown: Message, onBack: () -> Unit) {
     val message by session.database.messages().observe(shown.id).let { flow -> produceState<Message?>(shown, shown.id) { flow.collect { value = it } } }
     val file = session.files.find(message?.localFile)
     val name = shown.content.remoteFile?.name.orEmpty()
+    // The bars of the system do not count as hidden, or everything would jump while it fades.
+    val edges = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.4f)).statusBarsPadding().padding(4.dp),
+            Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.4f))
+                .windowInsetsPadding(edges.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BackButton(onBack)
@@ -122,14 +147,20 @@ private fun ViewerBars(shown: Message, onBack: () -> Unit) {
         }
         Box(Modifier.weight(1f))
         val caption = formatted(shown.text).text
-        if (caption.isNotEmpty()) {
-            Text(caption, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.4f)).navigationBarsPadding().padding(16.dp))
+        if (caption.isNotEmpty() || playback != null) {
+            Column(
+                Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.4f))
+                    .windowInsetsPadding(edges.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
+            ) {
+                if (caption.isNotEmpty()) Text(caption, Modifier.padding(16.dp))
+                if (playback != null) VideoControls(playback)
+            }
         }
     }
 }
 
 @Composable
-private fun MediaPage(shown: Message, isCurrent: Boolean) {
+private fun MediaPage(shown: Message, isCurrent: Boolean, showsBars: Boolean, onTap: () -> Unit, onVideo: (VideoPlayback?) -> Unit) {
     val session = LocalSession.current
     val message by produceState(shown, shown.id) { session.database.messages().observe(shown.id).collect { if (it != null) value = it } }
     val file = remember(message.localFile) { session.files.find(message.localFile) }
@@ -141,35 +172,15 @@ private fun MediaPage(shown: Message, isCurrent: Boolean) {
             message.thumbnail?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
             CircularProgressIndicator(color = Color.White)
         }
-        content is MessageContent.Video || content is MessageContent.VideoNote -> VideoPlayer(file!!, isCurrent)
-        else -> ZoomableImage(file ?: gifUrl)
+        content is MessageContent.Video || content is MessageContent.VideoNote -> VideoPage(file!!, isCurrent, showsBars, onTap, onVideo)
+        else -> ZoomableImage(file ?: gifUrl, onTap)
     }
-}
-
-@androidx.annotation.OptIn(UnstableApi::class)
-@Composable
-private fun VideoPlayer(file: File, isCurrent: Boolean) {
-    val context = LocalContext.current
-    val player = remember(file) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-            repeatMode = Player.REPEAT_MODE_OFF
-            prepare()
-        }
-    }
-    LaunchedEffect(isCurrent) { if (isCurrent) player.play() else player.pause() }
-    DisposableEffect(player) { onDispose(player::release) }
-    AndroidView(
-        { PlayerView(it).apply { setShowNextButton(false); setShowPreviousButton(false); controllerAutoShow = false } },
-        Modifier.fillMaxSize().navigationBarsPadding(),
-        update = { it.player = player },
-        onRelease = { it.player = null },
-    )
 }
 
 /** Zooms with two fingers or a double tap. Swipes are left to the pager while the picture is not enlarged. */
 @Composable
-private fun ZoomableImage(model: Any) {
+private fun ZoomableImage(model: Any, onTap: () -> Unit) {
+    val currentOnTap by rememberUpdatedState(onTap)
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
 
@@ -185,7 +196,10 @@ private fun ZoomableImage(model: Any) {
         null,
         Modifier.fillMaxSize()
             .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { transform(if (scale > 1f) 1 / scale else 2.5f, Offset.Zero, size.width, size.height) })
+                detectTapGestures(
+                    onDoubleTap = { transform(if (scale > 1f) 1 / scale else 2.5f, Offset.Zero, size.width, size.height) },
+                    onTap = { currentOnTap() },
+                )
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
