@@ -136,8 +136,17 @@ fun MessageContent.withFile(file: RemoteFile): MessageContent = when (this) {
 @Serializable
 data class Mention(val start: Int, val end: Int, val memberId: String = "")
 
+/** [player] is the address of a player for what the link leads to, if its [site] has one that other apps may show. */
 @Serializable
-data class LinkPreview(val url: String, val title: String = "", val description: String = "", val imageUrl: String = "")
+data class LinkPreview(
+    val url: String,
+    val title: String = "",
+    val description: String = "",
+    val imageUrl: String = "",
+    val site: String = "",
+    val player: String = "",
+    val playerRatio: Float = 0f,
+)
 
 /** Votes are reactions to the hidden message that carries the option, so [token] identifies it. */
 @Serializable

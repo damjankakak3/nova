@@ -43,6 +43,8 @@ data class Settings(
     val isInvisible: Boolean = false,
     /** What the server knows of [isInvisible]. */
     val isInvisibleOnServer: Boolean = false,
+    /** Asks well-known sites what the links in messages lead to. */
+    val showsLinkPreviews: Boolean = true,
     /** Shows messages that their senders have deleted for everyone. */
     val keepsDeletedMessages: Boolean = false,
     /** Routes calls through Viber's servers, so that the other person does not learn this phone's address. */

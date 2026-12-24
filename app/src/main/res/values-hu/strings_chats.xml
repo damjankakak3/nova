@@ -75,4 +75,5 @@
     <string name="unread">Olvasatlan</string>
     <string name="direct">Személyek</string>
     <string name="groups">Csoportok</string>
+    <plurals name="files"><item quantity="one">%d fájl</item><item quantity="other">%d fájl</item></plurals>
 </resources>

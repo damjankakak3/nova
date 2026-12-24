@@ -26,11 +26,13 @@ import hu.xtn.nova.engine.Outbox
 import hu.xtn.nova.engine.ReadReceipts
 import hu.xtn.nova.engine.runCatchingNetwork
 import hu.xtn.nova.group.GroupService
+import hu.xtn.nova.link.LinkPreviews
 import hu.xtn.nova.media.MediaFiles
 import hu.xtn.nova.media.MediaPreparer
 import hu.xtn.nova.media.MediaService
 import hu.xtn.nova.media.VideoCompressor
 import hu.xtn.nova.media.VoiceRecorder
+import hu.xtn.nova.notification.ChatShortcuts
 import hu.xtn.nova.notification.Notifications
 import hu.xtn.nova.protocol.call.CallSignalsReply
 import hu.xtn.nova.protocol.call.HangUpReply
@@ -91,7 +93,9 @@ class AccountSession(context: Context, val account: Account, private val setting
         files, videos, settings, awake, scope,
     )
     val backup = BackupService(context, account, database, files, settings, awake)
-    val notifications = Notifications(context, database, settings, scope)
+    val shortcuts = ChatShortcuts(context, database, scope)
+    val notifications = Notifications(context, database, settings, shortcuts, scope)
+    val linkPreviews = LinkPreviews(database, settings)
     val preparer = MediaPreparer(context, files, videos, settings)
     val voiceRecorder = VoiceRecorder(context, files)
 
@@ -109,6 +113,7 @@ class AccountSession(context: Context, val account: Account, private val setting
         calls.register()
         outbox.start()
         media.start(inbox.arrivals)
+        shortcuts.start()
         notifications.start(merge(inbox.arrivals, calls.missed))
         MessageTimers(account, client, database, contacts, messageStore, files, scope).start()
         ReadReceipts(account, client, database, settings, scope).start()

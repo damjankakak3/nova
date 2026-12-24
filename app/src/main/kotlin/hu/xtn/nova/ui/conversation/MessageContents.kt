@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,24 +55,23 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import hu.xtn.nova.R
+import hu.xtn.nova.container
 import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.Reaction
 import hu.xtn.nova.media.Transfer
-import hu.xtn.nova.protocol.chat.LinkPreview
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.remoteFile
 import hu.xtn.nova.protocol.chat.stickerUrl
+import hu.xtn.nova.ui.LocalSession
 import hu.xtn.nova.ui.components.formatDuration
 import hu.xtn.nova.ui.components.formatSpeed
 import java.io.File
@@ -91,7 +91,7 @@ fun MessageContentView(
     if (message.isDeleted) return DeletedText(footer)
     when (val content = message.content) {
         is MessageContent.Text ->
-            if (message.hasBubble) TextContent(content, onLongClick = { actions.longClick(message) }, footer) else Standalone(footer) { Text(content.text, fontSize = 44.sp, lineHeight = 52.sp) }
+            if (message.hasBubble) TextContent(message, content, actions, footer) else Standalone(footer) { Text(content.text, fontSize = 44.sp, lineHeight = 52.sp) }
         is MessageContent.Photo -> Picture(message, file, transfer, content.width, content.height, content.caption, footer)
         is MessageContent.Video ->
             Picture(message, file, transfer, content.width, content.height, content.caption, footer, content.durationMs)
@@ -138,36 +138,13 @@ private fun Standalone(footer: @Composable () -> Unit, content: @Composable () -
     }
 
 @Composable
-private fun TextContent(content: MessageContent.Text, onLongClick: () -> Unit, footer: @Composable () -> Unit) {
+private fun TextContent(message: Message, content: MessageContent.Text, actions: MessageActions, footer: @Composable () -> Unit) {
+    val session = LocalSession.current
+    val settings by LocalContext.current.container.settings.settings.collectAsStateWithLifecycle()
+    LaunchedEffect(message.id, content.text, settings.showsLinkPreviews) { session.linkPreviews.load(message) }
     Column(Modifier.fillMaxWidth()) {
-        content.link?.takeIf { it.title.isNotEmpty() || it.imageUrl.isNotEmpty() }?.let { LinkCard(it, onLongClick) }
+        if (settings.showsLinkPreviews) content.link?.takeIf { it.title.isNotEmpty() || it.imageUrl.isNotEmpty() || it.site.isNotEmpty() }?.let { LinkCard(it) { actions.longClick(message) } }
         MessageText(content.text, content.mentions, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = LocalBubbleSpacing.current.inside.dp), footer)
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun LinkCard(link: LinkPreview, onLongClick: () -> Unit) {
-    val uriHandler = LocalUriHandler.current
-    Column(
-        Modifier.padding(6.dp).fillMaxWidth().clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
-            .combinedClickable(onLongClick = onLongClick) { runCatching { uriHandler.openUri(link.url) } },
-    ) {
-        if (link.imageUrl.isNotEmpty()) {
-            AsyncImage(link.imageUrl, null, Modifier.fillMaxWidth().height(140.dp), contentScale = ContentScale.Crop)
-        }
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
-            if (link.title.isNotEmpty()) {
-                Text(link.title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Text(
-                link.url.substringAfter("://").substringBefore('/'),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
     }
 }
 

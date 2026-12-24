@@ -25,9 +25,8 @@ import kotlin.math.absoluteValue
 /** A person's or group's photo over their initials, which stay visible while it loads or when there is none. */
 @Composable
 fun Avatar(name: String, photo: Any?, modifier: Modifier = Modifier, size: Dp = 48.dp, isGroup: Boolean = false) {
-    val hue = (name.hashCode().absoluteValue % 360).toFloat()
     Box(
-        modifier.size(size).clip(CircleShape).background(Color.hsl(hue, saturation = 0.28f, lightness = 0.45f)),
+        modifier.size(size).clip(CircleShape).background(avatarColor(name)),
         contentAlignment = Alignment.Center,
     ) {
         val initials = initials(name)
@@ -41,6 +40,8 @@ fun Avatar(name: String, photo: Any?, modifier: Modifier = Modifier, size: Dp = 
         }
     }
 }
+
+internal fun avatarColor(name: String) = Color.hsl((name.hashCode().absoluteValue % 360).toFloat(), saturation = 0.28f, lightness = 0.45f)
 
 internal fun initials(name: String): String = name.split(' ')
     .mapNotNull { word -> word.firstOrNull(Char::isLetter)?.uppercaseChar() }

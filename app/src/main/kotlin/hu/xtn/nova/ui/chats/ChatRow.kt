@@ -37,6 +37,8 @@ import hu.xtn.nova.contact.Typist
 import hu.xtn.nova.data.Chat
 import hu.xtn.nova.data.ChatSummary
 import hu.xtn.nova.media.ViberPhoto
+import hu.xtn.nova.notification.photoId
+import hu.xtn.nova.notification.title
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.ui.components.Avatar
 import hu.xtn.nova.ui.components.StatusIcon
@@ -45,12 +47,10 @@ import hu.xtn.nova.ui.components.icon
 import hu.xtn.nova.ui.components.preview
 
 @Composable
-fun ChatSummary.title(): String =
-    if (chat.isGroup) chat.title.ifEmpty { stringResource(R.string.group) }
-    else contact?.displayName?.ifEmpty { null } ?: stringResource(R.string.unknown_person)
+fun ChatSummary.title(): String = chat.title(LocalContext.current, contact)
 
 val ChatSummary.photo: ViberPhoto?
-    get() = (if (chat.isGroup) chat.iconId else contact?.photoId)?.ifEmpty { null }?.let(::ViberPhoto)
+    get() = chat.photoId(contact).ifEmpty { null }?.let(::ViberPhoto)
 
 fun Typist.belongsTo(chat: Chat): Boolean = if (chat.isGroup) groupId == chat.groupId else groupId == null && memberId == chat.memberId
 

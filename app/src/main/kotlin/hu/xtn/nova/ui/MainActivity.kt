@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.xtn.nova.container
 import hu.xtn.nova.ui.navigation.MainScreen
@@ -30,7 +31,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) appIntent = AppIntent.of(intent)
+        if (savedInstanceState == null) appIntent = AppIntent.of(intent)?.takeIf { idOf(it) != getPreferences(MODE_PRIVATE).getString(HANDLED, null) }
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle()
             val session by container.session.collectAsStateWithLifecycle()
@@ -45,7 +46,7 @@ class MainActivity : ComponentActivity() {
                     when (val current = session) {
                         null -> SignInScreen()
                         else -> LockGate(settings.lock) {
-                            CompositionLocalProvider(LocalSession provides current) { MainScreen(appIntent) { appIntent = it } }
+                            CompositionLocalProvider(LocalSession provides current) { MainScreen(appIntent, ::onIntent) }
                         }
                     }
                 }
@@ -53,9 +54,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun onIntent(next: AppIntent?) {
+        appIntent?.takeIf { it == AppIntent.of(intent) }?.let { getPreferences(MODE_PRIVATE).edit { putString(HANDLED, idOf(it)) } }
+        appIntent = next
+    }
+
+    /** Android opens a window again with what it was first opened for, even after an update or from the recent apps. */
+    private fun idOf(intent: AppIntent) = "$taskId ${intent.hashCode()}"
+
     private fun drawBehindSystemBars(isDark: Boolean) {
         val transparent = android.graphics.Color.TRANSPARENT
         val style = if (isDark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
         enableEdgeToEdge(style, style)
+    }
+
+    private companion object {
+        const val HANDLED = "handled"
     }
 }

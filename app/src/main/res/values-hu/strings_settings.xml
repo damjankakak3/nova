@@ -111,4 +111,5 @@
     <string name="save_backup">Mentés készítése</string>
     <string name="backup_failed">A mentés nem sikerült</string>
     <string name="new_password">Jelszó, legalább 8 karakter</string>
+    <string name="link_previews">Linkek előnézete</string>
 </resources>

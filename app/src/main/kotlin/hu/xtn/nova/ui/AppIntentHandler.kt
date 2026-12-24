@@ -24,7 +24,6 @@ import hu.xtn.nova.R
 import hu.xtn.nova.chat.withoutTracking
 import hu.xtn.nova.media.FileTooLarge
 import hu.xtn.nova.protocol.chat.MessageContent
-import hu.xtn.nova.ui.chats.ChatPicker
 import hu.xtn.nova.ui.navigation.ChatsRoute
 import hu.xtn.nova.ui.navigation.ConversationRoute
 import java.io.IOException
@@ -44,7 +43,8 @@ fun AppIntentHandler(intent: AppIntent?, navController: NavController, onHandled
             openChat(intent.chatId)
             onHandled()
         }
-        is AppIntent.Share -> ChatPicker(
+        is AppIntent.Share -> ShareSheet(
+            intent,
             onPicked = { chatIds ->
                 session.launch { session.share(intent, chatIds) { context.showError(it) } }
                 chatIds.singleOrNull()?.let(openChat)

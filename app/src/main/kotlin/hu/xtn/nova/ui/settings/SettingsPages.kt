@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -119,6 +120,10 @@ fun PrivacyScreen(onBack: () -> Unit) = SettingsPage(stringResource(R.string.pri
         stringResource(R.string.invisible_mode), settings.isInvisible,
         { isOn -> change { it.copy(isInvisible = isOn) } }, Icons.Outlined.PersonOff,
         value = if (settings.isInvisible == settings.isInvisibleOnServer) "" else stringResource(R.string.waiting_for_server),
+    )
+    SwitchRow(
+        stringResource(R.string.link_previews), settings.showsLinkPreviews,
+        { isOn -> change { it.copy(showsLinkPreviews = isOn) } }, Icons.Outlined.Link,
     )
     SwitchRow(
         stringResource(R.string.keep_deleted), settings.keepsDeletedMessages,

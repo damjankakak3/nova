@@ -75,4 +75,5 @@
     <string name="unread">Unread</string>
     <string name="direct">People</string>
     <string name="groups">Groups</string>
+    <plurals name="files"><item quantity="one">%d file</item><item quantity="other">%d files</item></plurals>
 </resources>

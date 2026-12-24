@@ -20,21 +20,14 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
-import androidx.core.content.pm.ShortcutInfoCompat
-import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
-import coil3.SingletonImageLoader
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.toBitmap
 import hu.xtn.nova.R
 import hu.xtn.nova.data.Chat
 import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.MessageItem
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.SettingsStore
-import hu.xtn.nova.media.ViberPhoto
 import hu.xtn.nova.ui.MainActivity
 import hu.xtn.nova.ui.components.preview
 import kotlinx.coroutines.CoroutineScope
@@ -44,13 +37,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Tells about new messages while their chat is not open. */
 class Notifications(
     private val context: Context,
     private val database: NovaDatabase,
     private val settings: SettingsStore,
+    private val shortcuts: ChatShortcuts,
     private val scope: CoroutineScope,
 ) {
     private val manager = NotificationManagerCompat.from(context)
@@ -96,11 +89,10 @@ class Notifications(
         val unread = database.messages().unread(chatId, limit = 8).reversed()
         if (unread.isEmpty() || chatId == visibleChatId || chat.mutedUntil > System.currentTimeMillis() || !isAllowed()) return
         val contact = chat.memberId?.let { database.contacts().find(it) }
-        val title = if (chat.isGroup) chat.title.ifEmpty { context.getString(R.string.group) }
-        else contact?.displayName?.ifEmpty { null } ?: context.getString(R.string.unknown_person)
-        val icon = loadPhoto(if (chat.isGroup) chat.iconId else contact?.photoId.orEmpty())
-        publishShortcut(chat, title, icon)
-        post(chat, unread, title, icon)
+        val title = chat.title(context, contact)
+        val photo = loadPhoto(context, chat.photoId(contact))
+        shortcuts.publish(chat, title, photo)
+        post(chat, unread, title, photo?.toCircle())
     }
 
     @SuppressLint("MissingPermission") // checked by the caller
@@ -109,7 +101,7 @@ class Notifications(
         val style = NotificationCompat.MessagingStyle(Person.Builder().setName(context.getString(R.string.you)).build())
             .setGroupConversation(chat.isGroup).setConversationTitle(title.takeIf { chat.isGroup })
         for (item in unread) {
-            val photo = if (chat.isGroup) loadPhoto(item.senderPhotoId.orEmpty()) else icon
+            val photo = if (chat.isGroup) loadPhoto(context, item.senderPhotoId.orEmpty())?.toCircle() else icon
             val sender = Person.Builder().setKey(item.message.senderId).setName(item.senderName.orEmpty().ifEmpty { title })
                 .setIcon(photo?.let(IconCompat::createWithBitmap)).build()
             val text = if (showsText) item.message.preview(context) else context.getString(R.string.new_message)
@@ -125,7 +117,7 @@ class Notifications(
             .setSmallIcon(R.drawable.ic_notification)
             .setStyle(style)
             .setLargeIcon(icon)
-            .setShortcutId(shortcutId(chat.id))
+            .setShortcutId(ChatShortcuts.id(chat.id))
             .setContentIntent(openChat(chat.id))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -144,17 +136,6 @@ class Notifications(
         .setAutoCancel(true)
         .build()
 
-    /** Lets Android treat the notification as a conversation, with its own sound and priority. */
-    private fun publishShortcut(chat: Chat, title: String, icon: Bitmap?) {
-        val shortcut = ShortcutInfoCompat.Builder(context, shortcutId(chat.id))
-            .setShortLabel(title).setLongLived(true).setIntent(chatIntent(context, chat.id))
-            .setIcon(icon?.let(IconCompat::createWithBitmap) ?: IconCompat.createWithResource(context, R.mipmap.ic_launcher))
-            .build()
-        ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
-    }
-
-    private fun shortcutId(chatId: Long) = "chat-$chatId"
-
     private fun openChat(chatId: Long) =
         PendingIntent.getActivity(context, chatId.toInt(), chatIntent(context, chatId), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
@@ -167,13 +148,6 @@ class Notifications(
     private fun isAllowed() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    private suspend fun loadPhoto(id: String): Bitmap? {
-        if (id.isEmpty()) return null
-        val request = ImageRequest.Builder(context).data(ViberPhoto(id)).size(192).allowHardware(false).build()
-        val result = withTimeoutOrNull(PHOTO_PATIENCE_MS) { SingletonImageLoader.get(context).execute(request) }
-        return result?.image?.toBitmap()?.toCircle()
-    }
-
     companion object {
         const val MESSAGES = "messages"
         const val CONNECTION = "connection"
@@ -183,9 +157,6 @@ class Notifications(
         private const val MESSAGE_TAG = "messages"
         private const val SUMMARY_ID = 1
         private const val GATHERING_MS = 400L
-
-        /** A message is not held back for longer because of a photo. */
-        private const val PHOTO_PATIENCE_MS = 2_000L
 
         fun createChannels(context: Context) {
             fun channel(id: String, name: Int, importance: Int) =
@@ -207,10 +178,8 @@ class Notifications(
 }
 
 private fun Bitmap.toCircle(): Bitmap {
-    val side = minOf(width, height)
-    val square = Bitmap.createBitmap(this, (width - side) / 2, (height - side) / 2, side, side)
-    val circle = createBitmap(side, side)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
-    Canvas(circle).drawCircle(side / 2f, side / 2f, side / 2f, paint)
+    val circle = createBitmap(width, height)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(this@toCircle, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+    Canvas(circle).drawCircle(width / 2f, height / 2f, width / 2f, paint)
     return circle
 }
