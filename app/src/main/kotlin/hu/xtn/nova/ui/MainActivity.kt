@@ -7,6 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +36,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) appIntent = AppIntent.of(intent)?.takeIf { idOf(it) != getPreferences(MODE_PRIVATE).getString(HANDLED, null) }
         setContent {
+            KeepInsetsUpToDate()
             val settings by container.settings.settings.collectAsStateWithLifecycle()
             val session by container.session.collectAsStateWithLifecycle()
             val isDark = settings.isDark()
@@ -71,4 +75,15 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val HANDLED = "handled"
     }
+}
+
+/**
+ * Compose stops listening for insets while nothing on the screen uses them. If that happens while the system bars slide away, as in
+ * the media viewer, it never hears that they are done and ignores all later changes: the app would stay below the status bar until
+ * it is restarted. One user that is always there keeps it listening.
+ */
+@Suppress("UNUSED_EXPRESSION") // asking for the insets is what counts as using them
+@Composable
+private fun KeepInsetsUpToDate() {
+    WindowInsets.systemBars
 }
