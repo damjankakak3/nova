@@ -2,6 +2,8 @@ package hu.xtn.nova.protocol.e2e
 
 import hu.xtn.nova.protocol.crypto.DecryptionFailed
 import hu.xtn.nova.protocol.crypto.hexToBytes
+import hu.xtn.nova.protocol.wire.ByteReader
+import hu.xtn.nova.protocol.wire.Frame
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -70,5 +72,28 @@ class GroupKeyTest {
         assertEquals(setOf("bob"), sealed.sessions.keys)
         assertEquals(307, sealed.createGroup(context = 1, timerSeconds = 0).type)
         assertEquals("Család", GroupSecret.decode(GroupSecret(key, "Család").encode(), 0).groupName)
+    }
+
+    @Test
+    fun `a restored key is marked as such and leaves the member's role alone`() {
+        val alice = DeviceKeys.generate()
+        val bob = DeviceKeys.generate()
+        val offer = PreKeyOffer(1, bob.fallback.key.public, bob.fallback.ratchet.public)
+        val started = PeerSession.initiate(alice.identity, bob.identity.public, offer)
+        val sealed = SealedGroupSecret.seal(GroupSecret(key, "Család"), mapOf("bob" to listOf(started.session)), ownId = "alice")
+
+        fun roleAndFlags(frame: Frame): Pair<Long, Long> = with(ByteReader(frame.body)) {
+            assertEquals(322, frame.type)
+            skip(8 + 4 + 4) // group, sequence, step
+            bytes32()
+            skip(16) // tag
+            assertEquals(1, u16())
+            assertEquals(listOf("bob", "bob"), listOf(string(), string()))
+            val role = u32()
+            repeat(u16()) { skip(4 + 56) } // the wrapped key for each device
+            role to u32()
+        }
+        assertEquals(1L to 0L, roleAndFlags(sealed.addMembers(groupId = 7, sequence = 1)))
+        assertEquals(0L to 1L, roleAndFlags(sealed.restoreKey(groupId = 7, sequence = 1)))
     }
 }

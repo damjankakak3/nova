@@ -1,5 +1,6 @@
 package hu.xtn.nova.group
 
+import android.util.Log
 import androidx.room.withTransaction
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.contact.ContactService
@@ -65,6 +66,7 @@ class GroupService(
     private val members = database.contacts()
     private val counters = database.counters()
     private val lookups = Cooldown(60_000)
+    private val restoredKeys = Cooldown(60_000)
     private val udid = account.credentials.udid
 
     fun register() {
@@ -273,8 +275,34 @@ class GroupService(
             false
         }
         client.send(groupChangeAck(change, understood))
+        if (change.asksForKey) restoreKey(change.groupId, actor)
         contacts.learn(change.members.map { Profile(contacts.resolve(it.memberId), it.name, it.photoId) })
         learn(change.groupId)
+    }
+
+    /** Sends a group's key to [memberId], who has lost it. The server repeats the request until somebody does. */
+    private fun restoreKey(groupId: Long, memberId: String) {
+        if (memberId == account.memberId || !restoredKeys.tryUse(groupId to memberId)) return
+        scope.launch {
+            val chat = chats.findGroup(groupId) ?: return@launch
+            val key = groupKeys.find(groupId)
+                ?: return@launch Unit.also { Log.i("Nova", "a member wants the key of group $groupId, but it is missing here too") }
+            // The server alone must not decide who can read a group.
+            if (members.members(chat.id).none { it.memberId == memberId }) {
+                Log.w("Nova", "someone who is not a member wants the key of group $groupId")
+                return@launch
+            }
+            try {
+                runCatchingNetwork {
+                    keyExchange.refresh(memberId) // keys are mostly lost with a change of the device
+                    val secret = groupKeys.seal(GroupSecret(key, chat.title), listOf(memberId))
+                    request { secret.restoreKey(groupId, it) }
+                    Log.i("Nova", "sent the key of group $groupId to a member who had lost it")
+                }
+            } catch (refusal: GroupRequestRefused) {
+                Log.w("Nova", "the key of group $groupId was not passed on", refusal)
+            }
+        }
     }
 
     private suspend fun apply(change: GroupChange, actor: String) {
@@ -294,8 +322,11 @@ class GroupService(
             )
         }
         chats.update(chat)
-        if (leaving) members.removeMembers(chat.id, affected.map { it.memberId })
-        else members.putMembers(affected.map { it.stored(chat.id) })
+        when {
+            leaving -> members.removeMembers(chat.id, affected.map { it.memberId })
+            // Asking for the key must not make anyone a member, as only members get it.
+            change.kind != GroupChange.Kind.KEY_REQUESTED -> members.putMembers(affected.map { it.stored(chat.id) })
+        }
 
         val event = change.toEvent(name, affected.map { it.memberId }) ?: return
         val senderId = actor.takeUnless { it == account.memberId }
@@ -314,7 +345,8 @@ class GroupService(
             GroupChange.Kind.MEMBER_LEFT -> EventKind.MEMBER_LEFT
             GroupChange.Kind.MEMBERS_REMOVED -> EventKind.MEMBERS_REMOVED
             GroupChange.Kind.ROLE_CHANGED -> EventKind.ROLE_CHANGED
-            GroupChange.Kind.KEY_CHANGED, GroupChange.Kind.KEY_RESTORED, GroupChange.Kind.OTHER -> return null
+            GroupChange.Kind.KEY_CHANGED, GroupChange.Kind.KEY_RESTORED, GroupChange.Kind.KEY_REQUESTED, GroupChange.Kind.OTHER ->
+                return null
         }
         return MessageContent.Event(event, memberIds, value = if (event == EventKind.GROUP_RENAMED) name else "")
     }

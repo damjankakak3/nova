@@ -38,8 +38,13 @@ class SealedGroupSecret private constructor(
         u16(0) // excluded members
     }.requireSendable()
 
-    /** Gives the group's key to new members, or again to members whose devices changed. */
-    fun addMembers(groupId: Long, sequence: Long): Frame = frame(322) {
+    /** Adds members to the group and gives them its key. */
+    fun addMembers(groupId: Long, sequence: Long): Frame = giveKey(groupId, sequence, MEMBER_ROLE, flags = 0)
+
+    /** Gives the group's key again to members who have lost it. Their roles stay as they are. */
+    fun restoreKey(groupId: Long, sequence: Long): Frame = giveKey(groupId, sequence, role = 0, flags = RESTORED)
+
+    private fun giveKey(groupId: Long, sequence: Long, role: Long, flags: Long): Frame = frame(322) {
         u64(groupId)
         u32(sequence)
         u32(key.count)
@@ -47,10 +52,10 @@ class SealedGroupSecret private constructor(
         list(members.entries) { (memberId, headers) ->
             string(memberId)
             string(memberId)
-            u32(MEMBER_ROLE)
+            u32(role)
             keyHeaders(headers)
         }
-        u32(0)
+        u32(flags)
     }.requireSendable()
 
     /** Turns an unencrypted group into an encrypted one, or replaces a key that was lost. */
@@ -65,6 +70,7 @@ class SealedGroupSecret private constructor(
 
     companion object {
         private const val MEMBER_ROLE = 1L
+        private const val RESTORED = 1L
 
         /** [ownId] may be among [sessions]; its devices then get the secret too. */
         fun seal(secret: GroupSecret, sessions: Map<String, List<PeerSession>>, ownId: String): SealedGroupSecret {

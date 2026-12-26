@@ -27,11 +27,16 @@ class GroupChange(
     val secret: IncomingGroupSecret?,
     /** The new name of an encrypted group. */
     val encryptedName: IncomingGroupName?,
+    /** [memberId] has lost the group's key, and the server has chosen this device to send it again. */
+    val asksForKey: Boolean,
 ) {
-    enum class Kind { RENAMED, ATTRIBUTES_CHANGED, MEMBERS_ADDED, MEMBER_LEFT, MEMBERS_REMOVED, ROLE_CHANGED, KEY_CHANGED, KEY_RESTORED, OTHER }
+    enum class Kind {
+        RENAMED, ATTRIBUTES_CHANGED, MEMBERS_ADDED, MEMBER_LEFT, MEMBERS_REMOVED, ROLE_CHANGED, KEY_CHANGED, KEY_RESTORED, KEY_REQUESTED, OTHER
+    }
 
     companion object {
         const val TYPE = 114
+        private const val FOR_THIS_DEVICE = 0x8000L
 
         private fun kindOf(type: Long) = when (type) {
             0L -> Kind.RENAMED
@@ -42,6 +47,7 @@ class GroupChange(
             11L -> Kind.MEMBERS_REMOVED
             12L -> Kind.KEY_CHANGED
             13L -> Kind.KEY_RESTORED
+            14L -> Kind.KEY_REQUESTED
             else -> Kind.OTHER
         }
 
@@ -50,7 +56,7 @@ class GroupChange(
             val groupId = u64()
             val token = u64()
             val timeMs = acceptedAt(token, time())
-            skip(4) // flags
+            val flags = u32()
             val memberId = string()
             val kind = kindOf(u32())
             val memberName = string()
@@ -64,7 +70,7 @@ class GroupChange(
             val keys = if (hasMore) Keys.read(this) else null
             GroupChange(
                 groupId, token, timeMs, kind, memberId, memberName, name, attributes, members,
-                keys?.secret, keys?.name,
+                keys?.secret, keys?.name, asksForKey = kind == Kind.KEY_REQUESTED && flags and FOR_THIS_DEVICE != 0L,
             )
         }
 

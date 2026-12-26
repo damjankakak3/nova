@@ -40,7 +40,9 @@ class GroupKeys(
 
     /** Has a member send the group's key, which is missing here or does not fit. */
     fun request(groupId: Long) {
-        if (requests.tryUse(groupId)) scope.launch { runCatchingNetwork { client.send(requestGroupKey(groupId)) } }
+        if (!requests.tryUse(groupId)) return
+        Log.i("Nova", "asking the members for the key of group $groupId")
+        scope.launch { runCatchingNetwork { client.send(requestGroupKey(groupId)) } }
     }
 
     /** Requests the group's key and waits until a member has sent it. */
@@ -56,6 +58,7 @@ class GroupKeys(
         val opened = sealed.open(PeerSession.decode(session.state))
         keyExchange.store(memberId, listOf(opened.session))
         add(groupId, opened.secret.key)
+        Log.i("Nova", "a member sent the key of group $groupId")
         return opened.secret.groupName
     }
 
