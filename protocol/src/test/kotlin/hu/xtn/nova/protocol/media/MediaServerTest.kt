@@ -91,13 +91,22 @@ class MediaServerTest {
     @Test
     fun `the parameters are in the order the server insists on`() = runTest {
         server.upload(file("source").apply { writeBytes(original) }, FileKind.PHOTO, file("scratch"))
-        server.downloadPhoto("photo", file("photo"))
+        for (owner in PhotoOwner.entries) server.downloadPhoto("photo", owner, file("photo"))
         val asked = requests.filter { it.url.host.endsWith("viber.com") }
         assertEquals(setOf("ALLOC", "GET"), asked.map { it.method }.toSet())
         for (request in asked) {
             val names = request.url.query!!.split('&').map { it.substringBefore('=') }
             assertEquals(names.sorted(), names)
         }
+    }
+
+    @Test
+    fun `the photos of people, groups and communities are in different places`() = runTest {
+        storage["/file"] = original
+        for (owner in PhotoOwner.entries) server.downloadPhoto("photo", owner, file("photo"))
+        val asked = requests.filter { it.url.host.endsWith("viber.com") }.map { it.url.encodedPath to it.url.queryParameter("usag") }.distinct()
+        assertEquals(listOf("/media/user_photo" to null, "/media/group_chat" to "icon", "/media/public_group" to "icon"), asked)
+        assertArrayEquals(original, file("photo").readBytes())
     }
 
     @Test

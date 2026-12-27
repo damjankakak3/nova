@@ -23,6 +23,7 @@ import hu.xtn.nova.data.Chat
 import hu.xtn.nova.data.Contact
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.media.ViberPhoto
+import hu.xtn.nova.protocol.media.PhotoOwner
 import hu.xtn.nova.ui.components.avatarColor
 import hu.xtn.nova.ui.components.initials
 import kotlinx.coroutines.CoroutineScope
@@ -35,16 +36,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Shows chats to Android: the latest ones in its share sheet, and those of notifications as conversations. */
 class ChatShortcuts(private val context: Context, private val database: NovaDatabase, private val scope: CoroutineScope) {
-    private data class Target(val chat: Chat, val title: String, val photoId: String)
+    private data class Target(val chat: Chat, val title: String, val photo: ViberPhoto?)
 
     fun start() = scope.launch {
         database.chats().observeSummaries().map { summaries ->
             summaries.filter { it.chat.isMember && !it.chat.isArchived }.sortedByDescending { it.chat.lastActivityAt }.take(SHARE_TARGETS)
-                .map { Target(it.chat, it.chat.title(context, it.contact), it.chat.photoId(it.contact)) }
+                .map { Target(it.chat, it.chat.title(context, it.contact), it.chat.photo(it.contact)) }
         }.distinctUntilChanged { old, new -> old.map(::look) == new.map(::look) }.collectLatest { targets ->
             delay(SETTLING_MS)
             val shortcuts = targets.mapIndexed { rank, target ->
-                shortcut(target.chat, target.title, loadPhoto(context, target.photoId)).setRank(rank).build()
+                shortcut(target.chat, target.title, loadPhoto(context, target.photo)).setRank(rank).build()
             }
             ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts)
         }
@@ -61,7 +62,7 @@ class ChatShortcuts(private val context: Context, private val database: NovaData
     }
 
     /** What has to change for the shortcuts to be published again. */
-    private fun look(target: Target) = Triple(target.chat.id, target.title, target.photoId)
+    private fun look(target: Target) = Triple(target.chat.id, target.title, target.photo)
 
     private fun shortcut(chat: Chat, title: String, photo: Bitmap?) = ShortcutInfoCompat.Builder(context, id(chat.id))
         .setShortLabel(title)
@@ -112,12 +113,16 @@ fun Chat.title(context: Context, contact: Contact?): String =
     if (isGroup) title.ifEmpty { context.getString(R.string.group) }
     else contact?.displayName?.ifEmpty { null } ?: context.getString(R.string.unknown_person)
 
-fun Chat.photoId(contact: Contact?): String = if (isGroup) iconId else contact?.photoId.orEmpty()
+fun Chat.photo(contact: Contact?): ViberPhoto? {
+    val id = if (isGroup) iconId else contact?.photoId.orEmpty()
+    val owner = if (isCommunity) PhotoOwner.COMMUNITY else if (isGroup) PhotoOwner.GROUP else PhotoOwner.PERSON
+    return if (id.isEmpty()) null else ViberPhoto(id, owner)
+}
 
-/** The square photo with this [id], or null if there is none or it takes too long. */
-suspend fun loadPhoto(context: Context, id: String): Bitmap? {
-    if (id.isEmpty()) return null
-    val request = ImageRequest.Builder(context).data(ViberPhoto(id)).size(192).allowHardware(false).build()
+/** A square version of [source], or null if there is none or it takes too long. */
+suspend fun loadPhoto(context: Context, source: ViberPhoto?): Bitmap? {
+    if (source == null) return null
+    val request = ImageRequest.Builder(context).data(source).size(192).allowHardware(false).build()
     val photo = withTimeoutOrNull(PHOTO_PATIENCE_MS) { SingletonImageLoader.get(context).execute(request) }?.image?.toBitmap() ?: return null
     val side = minOf(photo.width, photo.height)
     return Bitmap.createBitmap(photo, (photo.width - side) / 2, (photo.height - side) / 2, side, side)

@@ -66,7 +66,7 @@ import hu.xtn.nova.data.GroupRole
 import hu.xtn.nova.data.MemberWithContact
 import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.MessageType
-import hu.xtn.nova.media.ViberPhoto
+import hu.xtn.nova.notification.photo
 import hu.xtn.nova.ui.LocalSession
 import hu.xtn.nova.ui.calls.CallButtons
 import hu.xtn.nova.ui.components.Avatar
@@ -224,8 +224,7 @@ private fun Header(info: ChatInfo, title: String, presence: String?) = Column(
     verticalArrangement = Arrangement.spacedBy(6.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    val photoId = if (info.chat.isGroup) info.chat.iconId else info.contact?.photoId.orEmpty()
-    Avatar(title, photoId.ifEmpty { null }?.let(::ViberPhoto), size = 104.dp, isGroup = info.chat.isGroup)
+    Avatar(title, info.chat.photo(info.contact), size = 104.dp, isGroup = info.chat.isGroup)
     Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
     presence?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     info.contact?.let { contact ->

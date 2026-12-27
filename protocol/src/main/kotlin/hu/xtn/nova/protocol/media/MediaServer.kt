@@ -107,9 +107,10 @@ class MediaServer(
         store(target) { fetch(locate(url), it, file.key, file.size, onProgress) }
     }
 
-    /** Downloads the profile photo of a person, or the picture of a group, as a JPEG of 720 pixels. */
-    suspend fun downloadPhoto(photoId: String, target: File) {
-        val url = url(DOWNLOAD_HOST, "user_photo") {
+    /** Downloads the photo of a person, group or community as a JPEG of 720 pixels. */
+    suspend fun downloadPhoto(photoId: String, owner: PhotoOwner, target: File) {
+        val url = url(DOWNLOAD_HOST, owner.path) {
+            if (owner != PhotoOwner.PERSON) addQueryParameter("usag", "icon")
             addQueryParameter("fltp", "jpg")
             addQueryParameter("vrnt", PROFILE_PHOTO)
             addQueryParameter("dlid", photoId)
@@ -172,9 +173,9 @@ class MediaServer(
 
     private fun request(method: String, url: HttpUrl, token: String) = Request.Builder().url(url).method(method, null)
         .header("Authorization", "Bearer $token")
-        .header("x-client-type", "android")
-        .header("x-client-os", "Android_${profile.osVersion}")
-        .header("x-client-version", DeviceProfile.APP_VERSION)
+        .header("x-client-type", profile.role.system.lowercase())
+        .header("x-client-os", "${profile.role.system}_${profile.osVersion}")
+        .header("x-client-version", profile.role.appVersion)
         .header("x-request-id", UUID.randomUUID().toString())
         .build()
 
@@ -196,7 +197,8 @@ class MediaServer(
             addQueryParameter("udid", udid.toHex())
             addQueryParameter("sdcc", "0")
             addQueryParameter("vcpv", "51")
-            addQueryParameter("styp", "1") // Android
+            // Android, also on a linked device: the server refuses large photos to computers.
+            addQueryParameter("styp", "1")
             addQueryParameter("xuav", "${DeviceProfile.APP_VERSION}-0000000")
             addQueryParameter("xuat", "%08x".format(System.currentTimeMillis() / 1000) + randomBytes(4).toHex())
             more()
@@ -253,6 +255,13 @@ private val FileKind.path: String
         FileKind.PHOTO, FileKind.VIDEO -> "share_file"
         FileKind.SPEEX_VOICE -> "audio_file"
         FileKind.DOCUMENT -> "generic_file"
+    }
+
+private val PhotoOwner.path: String
+    get() = when (this) {
+        PhotoOwner.PERSON -> "user_photo"
+        PhotoOwner.GROUP -> "group_chat"
+        PhotoOwner.COMMUNITY -> "public_group"
     }
 
 private val FileKind.type: String?

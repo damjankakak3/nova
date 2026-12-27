@@ -34,7 +34,7 @@ class NovaApp : Application(), SingletonImageLoader.Factory {
         .components {
             add(OkHttpNetworkFetcherFactory(webClient))
             add(ViberPhotoKeyer)
-            add(PhotoFetcherFactory { id -> (container.session.value ?: throw IOException("signed out")).media.photo(id) })
+            add(PhotoFetcherFactory { photo -> (container.session.value ?: throw IOException("signed out")).media.photo(photo) })
             add(if (Build.VERSION.SDK_INT >= 28) AnimatedImageDecoder.Factory() else GifDecoder.Factory())
             add(VideoFrameDecoder.Factory())
         }

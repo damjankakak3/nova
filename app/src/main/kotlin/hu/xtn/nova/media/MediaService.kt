@@ -204,13 +204,13 @@ class MediaService(
         if (waveform.isNotEmpty()) messages.updateContent(message.id, voice.copy(waveform = waveform))
     }
 
-    /** The photo with this id, from the cache or from the server. */
-    suspend fun photo(id: String): File = files.photo(id).also { file ->
+    /** The file of [photo], from the cache or from the server. */
+    suspend fun photo(photo: ViberPhoto): File = files.photo(photo.id).also { file ->
         if (file.exists()) return@also
         try {
-            server.downloadPhoto(id, file)
+            server.downloadPhoto(photo.id, photo.owner, file)
         } catch (failure: IOException) {
-            Log.i("Nova", "no photo of a person or group", failure)
+            Log.i("Nova", "no photo of a ${photo.owner.name.lowercase()}", failure)
             throw failure
         }
     }

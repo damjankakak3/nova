@@ -81,7 +81,7 @@ import hu.xtn.nova.R
 import hu.xtn.nova.container
 import hu.xtn.nova.data.Message
 import hu.xtn.nova.media.Transfer
-import hu.xtn.nova.media.ViberPhoto
+import hu.xtn.nova.notification.photo
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.chat.Quote
 import hu.xtn.nova.protocol.chat.remoteFile
@@ -421,7 +421,7 @@ private fun ConversationBar(partner: Partner?, viewModel: ConversationViewModel,
                 val chat = partner.chat
                 val title = if (chat.isGroup) chat.title.ifEmpty { stringResource(R.string.group) }
                 else partner.contact?.displayName?.ifEmpty { null } ?: stringResource(R.string.unknown_person)
-                val photo = (if (chat.isGroup) chat.iconId else partner.contact?.photoId)?.ifEmpty { null }?.let(::ViberPhoto)
+                val photo = chat.photo(partner.contact)
                 val connection by LocalSession.current.client.state.collectAsStateWithLifecycle()
                 val subtitle = when {
                     connection !is ConnectionState.Online -> connectionStatus()

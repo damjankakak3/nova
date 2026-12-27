@@ -28,6 +28,7 @@ import hu.xtn.nova.data.Message
 import hu.xtn.nova.data.MessageItem
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.SettingsStore
+import hu.xtn.nova.media.ViberPhoto
 import hu.xtn.nova.ui.MainActivity
 import hu.xtn.nova.ui.components.preview
 import kotlinx.coroutines.CoroutineScope
@@ -90,7 +91,7 @@ class Notifications(
         if (unread.isEmpty() || chatId == visibleChatId || chat.mutedUntil > System.currentTimeMillis() || !isAllowed()) return
         val contact = chat.memberId?.let { database.contacts().find(it) }
         val title = chat.title(context, contact)
-        val photo = loadPhoto(context, chat.photoId(contact))
+        val photo = loadPhoto(context, chat.photo(contact))
         shortcuts.publish(chat, title, photo)
         post(chat, unread, title, photo?.toCircle())
     }
@@ -101,7 +102,7 @@ class Notifications(
         val style = NotificationCompat.MessagingStyle(Person.Builder().setName(context.getString(R.string.you)).build())
             .setGroupConversation(chat.isGroup).setConversationTitle(title.takeIf { chat.isGroup })
         for (item in unread) {
-            val photo = if (chat.isGroup) loadPhoto(context, item.senderPhotoId.orEmpty())?.toCircle() else icon
+            val photo = if (chat.isGroup) loadPhoto(context, item.senderPhotoId?.ifEmpty { null }?.let(::ViberPhoto))?.toCircle() else icon
             val sender = Person.Builder().setKey(item.message.senderId).setName(item.senderName.orEmpty().ifEmpty { title })
                 .setIcon(photo?.let(IconCompat::createWithBitmap)).build()
             val text = if (showsText) item.message.preview(context) else context.getString(R.string.new_message)
