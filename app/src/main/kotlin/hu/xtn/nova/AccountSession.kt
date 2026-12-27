@@ -14,6 +14,7 @@ import hu.xtn.nova.contact.AddressBook
 import hu.xtn.nova.contact.ContactService
 import hu.xtn.nova.contact.PresenceService
 import hu.xtn.nova.data.Counter
+import hu.xtn.nova.data.CounterDao
 import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.SettingsStore
 import hu.xtn.nova.device.DeviceService
@@ -144,6 +145,8 @@ class AccountSession(context: Context, val account: Account, private val setting
     private suspend fun catchUp() {
         runCatchingNetwork { groups.recover() }
         contacts.refreshSelf()
+        // The phone does not look for linked devices. They have to start the sessions in which it sends them what it sends to others.
+        if (account.isLinked) runCatchingNetwork { keyExchange.refresh(account.memberId) }
         calls.refreshRunning()
         runCatchingNetwork { contacts.syncAddressBook() }
         files.deleteUnused(database)
@@ -166,10 +169,16 @@ class AccountSession(context: Context, val account: Account, private val setting
     }
 }
 
+/** Lets the server see that a device goes on after it has logged in [count] times without this database. */
+suspend fun CounterDao.skipLogins(count: Long) = put(Counter(LOGINS, maxOf(get(LOGINS) ?: 0, count)))
+
+private const val LOGINS = "startup"
+
 private class Counters(database: NovaDatabase) : ClientStore {
     private val counters = database.counters()
 
-    override suspend fun nextStartupCounter() = counters.increment("startup")
+    override suspend fun nextStartupCounter() = counters.increment(LOGINS)
+    override suspend fun addressBookRevision() = counters.get(ContactService.PHONE_ADDRESS_BOOK)?.toInt() ?: 1
     override suspend fun communitiesCursor() = counters.get(COMMUNITIES_CURSOR) ?: 0
     suspend fun setCommunitiesCursor(token: Long) = counters.put(Counter(COMMUNITIES_CURSOR, token))
 

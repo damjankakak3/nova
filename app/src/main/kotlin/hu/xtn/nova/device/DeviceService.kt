@@ -10,11 +10,15 @@ import hu.xtn.nova.protocol.device.PairingCode
 import hu.xtn.nova.protocol.device.PairingFailed
 import hu.xtn.nova.protocol.device.PairingReply
 import hu.xtn.nova.protocol.device.PairingRequest
+import hu.xtn.nova.protocol.device.PeerKeyList
+import hu.xtn.nova.protocol.device.SharedIdentity
 import hu.xtn.nova.protocol.device.confirmPairing
 import hu.xtn.nova.protocol.device.deviceLinkedAck
 import hu.xtn.nova.protocol.device.linkedDevicesQuery
 import hu.xtn.nova.protocol.device.otherDeviceDataAck
 import hu.xtn.nova.protocol.device.pairingRequestAck
+import hu.xtn.nova.protocol.device.peerKeyListAck
+import hu.xtn.nova.protocol.device.sharedIdentityAck
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -42,6 +46,11 @@ class DeviceService(private val account: Account, private val client: ViberClien
         client.on(PairingFailed.TYPE) { pairings.emit(false) }
         client.on(OtherDeviceData.TYPE) {
             client.send(otherDeviceDataAck(account.credentials.udid, OtherDeviceData.read(it).token))
+        }
+        if (account.isLinked) {
+            // The connection that this device was linked on may have closed before the server got to read that the key arrived.
+            client.on(SharedIdentity.TYPE) { client.send(sharedIdentityAck(SharedIdentity.read(it))) }
+            client.on(PeerKeyList.TYPE) { client.send(peerKeyListAck(PeerKeyList.read(it).token)) }
         }
     }
 

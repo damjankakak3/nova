@@ -13,7 +13,13 @@ import java.net.Socket
 import kotlin.concurrent.thread
 
 /** The server's side of one login on the loopback interface. */
-internal class FakeServer(private val credentials: DeviceCredentials, private val refuseWith: Int = 0) : Closeable {
+internal class FakeServer(
+    private val credentials: DeviceCredentials,
+    private val refuseWith: Int = 0,
+    private val role: DeviceRole = DeviceRole.PHONE,
+    /** The port of another server that the device is sent to. */
+    private val redirectTo: Int? = null,
+) : Closeable {
     private val listener = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
     val port: Int get() = listener.localPort
 
@@ -32,14 +38,18 @@ internal class FakeServer(private val credentials: DeviceCredentials, private va
         val input = DataInputStream(socket.getInputStream())
         val output = socket.getOutputStream()
         val nonce = randomBytes(32)
-        input.readRecord()
+        // The device may have made up its id only now.
+        val udid = input.readRecord().copyOfRange(HELLO_UDID, HELLO_UDID + DeviceCredentials.UDID_SIZE)
         output.write(plain(Frame(Login.CHALLENGE, ByteArray(4) + nonce)))
         input.readRecord()
+        if (redirectTo != null) {
+            return output.write(plain(Frame(10, buildBytes { u16(1).u32(0x7f000001).u16(redirectTo) })))
+        }
         val status = buildBytes { u32(CLIENT_ID).u16(600).u16(refuseWith) }
         if (refuseWith != 0) return output.write(plain(Frame(LoginReply.TYPE, status)))
         output.write(plain(Frame(Login.CHALLENGE_ACCEPTED, ByteArray(0))))
 
-        val client = ChannelKeys.derive(credentials, nonce)
+        val client = ChannelKeys.derive(DeviceCredentials(udid, credentials.deviceKey, credentials.memberId), nonce, role)
         val cipher = RecordCipher(
             ChannelKeys(client.receiveCipher, client.sendCipher, client.receiveMac, client.sendMac, client.loginProof),
         )
@@ -69,5 +79,8 @@ internal class FakeServer(private val credentials: DeviceCredentials, private va
 
     companion object {
         const val CLIENT_ID = 0x11223344L
+
+        /** Behind the length, the envelope and the previous client id. */
+        private const val HELLO_UDID = 2 + 18 + 4
     }
 }

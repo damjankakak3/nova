@@ -22,7 +22,9 @@ Get the APK from [Releases](../../releases) and open it on the phone. Needs Andr
 
 ## Signing in
 
-Register a phone number with a code by SMS or call, or import a session exported from another Nova install. A number can be active on one phone at a time, same as with the official app. Phone number sign-in has seen less testing than the rest.
+- **QR code.** Nova shows a code, and Viber on your other phone scans it under More > QR code scanner. Nova then counts as a linked computer, and Viber on the other phone stays signed in.
+- **Phone number**, with a code by SMS or call. A number can be active on one phone at a time, same as with the official app, so Viber is signed out on the phone that had it before.
+- **Session file**, exported from another Nova install.
 
 ## Building
 

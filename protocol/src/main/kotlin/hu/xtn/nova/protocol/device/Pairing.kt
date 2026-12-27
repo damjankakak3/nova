@@ -83,15 +83,16 @@ class DeviceLinked(val token: Long, val deviceUdid: ByteArray, val isLinked: Boo
 
 fun deviceLinkedAck(event: DeviceLinked): Frame = frame(288) { u64(event.token).raw(event.deviceUdid) }
 
-/** The other device could not finish signing in. Needs no confirmation. */
-class PairingFailed(val isVersionMismatch: Boolean) {
+/** The other device could not finish signing in. That device confirms it with [pairingFailedAck], the phone does not need to. */
+class PairingFailed(val token: Long, val isVersionMismatch: Boolean) {
     companion object {
         const val TYPE = 722
         private const val VERSION_MISMATCH = 2L
 
         fun read(body: ByteArray) = with(ByteReader(body)) {
-            u64() // token
-            PairingFailed(u32() == VERSION_MISMATCH)
+            PairingFailed(u64(), u32() == VERSION_MISMATCH)
         }
     }
 }
+
+fun pairingFailedAck(event: PairingFailed): Frame = frame(723) { u64(event.token) }

@@ -3,8 +3,60 @@ package hu.xtn.nova.protocol.transport
 import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
 import hu.xtn.nova.protocol.wire.MalformedMessage
+import hu.xtn.nova.protocol.wire.buildBytes
 import hu.xtn.nova.protocol.wire.frame
 import java.io.IOException
+
+/** What a device is to its account. It passes for another official app as either, and the server treats the two differently. */
+enum class DeviceRole(
+    internal val system: String,
+    /** The release of the official app; [version] is the same one in bytes. */
+    internal val appVersion: String,
+    build: Int,
+    /** Protocol version 0x33, whether the device is linked, and what its app cannot do. */
+    internal val features: Long,
+    internal val network: Int,
+    internal val networkInterface: String,
+    internal val networkAddress: String,
+    internal val notifications: Long,
+    /** The kind of mobile network, which a computer does not have. */
+    internal val mobileNetwork: Int,
+    capabilities: String,
+) {
+    /** The one phone that an account is registered on. */
+    PHONE(
+        system = "Android",
+        appVersion = DeviceProfile.APP_VERSION,
+        build = 0x1afb,
+        features = 0x00330000,
+        network = 1, // Wi-Fi
+        networkInterface = "wlan0",
+        networkAddress = "02:00:00:00:00:00", // what Android reports to apps
+        notifications = 2,
+        mobileNetwork = 5000,
+        capabilities = "AD AG AL BD BL BV BzMC BzMS BzS1 BzSB BzSM CC CH CM CN CoCS CoCT CoDI CoDT CoML CoMR CoNI CoNL CoNO CoTN CoWP " +
+            "D3 D4 DA DI DL DM EM GF HT IH L1 LN LS M2 MC MM MN O1 ON P10 PT PY RC RT SA SMA SN SSC TC VP2 VPI",
+    ),
+
+    /** A device that is linked to that phone and leaves it signed in. It passes for Viber for Linux. */
+    LINKED(
+        system = "Linux",
+        appVersion = "27.3.0",
+        build = 0x5aaa,
+        features = 0x00330492,
+        network = 3,
+        networkInterface = "eth0",
+        networkAddress = "",
+        notifications = 0,
+        mobileNetwork = 0,
+        capabilities = "AD AG AL AR BD BL BV BzMC BzMS BzS1 BzSM CC CH CM CN CoCT CoMR CoNI CoNL CoTN CoTU D2 D3 D4 DA DI DL EM GF HT " +
+            "IH L1 M2 MM MN O1 ON P7 P8 PY RC RT SA SB SMA SN SSC TC",
+    ),
+    ;
+
+    internal val version: ByteArray = buildBytes { u16(0x33).u16(4).u16(build).u8(1) }
+    internal val capabilities: List<String> = capabilities.split(' ')
+}
 
 /** How this device introduces itself at login. */
 class DeviceProfile(
@@ -15,10 +67,24 @@ class DeviceProfile(
     val identityKey: ByteArray,
     val fallbackKey: ByteArray,
     val fallbackRatchetKey: ByteArray,
+    val role: DeviceRole = DeviceRole.PHONE,
 ) {
     companion object {
-        /** The official Android release this client passes for; [CLIENT_VERSION] is the same one in bytes. */
+        /** The official Android release this client passes for. */
         const val APP_VERSION = "28.1.1.0"
+
+        /** Stands for the identity key of a linked device until the phone has shared it. */
+        internal val NO_KEY = ByteArray(32)
+
+        /** A device that the phone lists as [name], of which only plain characters are kept as it is sent unencoded. */
+        fun linked(name: String, identityKey: ByteArray, fallbackKey: ByteArray, fallbackRatchetKey: ByteArray): DeviceProfile {
+            val plainName = name.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in " -_." }.trim()
+            return DeviceProfile(
+                "$plainName Linux (x86_64)", LINUX_VERSION, sessionId = "", identityKey, fallbackKey, fallbackRatchetKey, DeviceRole.LINKED,
+            )
+        }
+
+        internal const val LINUX_VERSION = "Linux 6.12.0 x86_64"
     }
 }
 
@@ -78,12 +144,9 @@ internal object Login {
 
     /** What the official app sends on a phone; 0x08 would say that this is an emulator. */
     private const val FLAGS = 0x03
-    private const val GENERATION = 1
-    private const val NOTIFICATIONS = 2L
-    const val KEEP_ALIVE_MS = 5000
 
     /** Opens the exchange. The proof is empty because the server has not picked a nonce yet. */
-    fun hello(credentials: DeviceCredentials, nowMs: Long): Frame = frame(0x59) {
+    fun hello(credentials: DeviceCredentials, role: DeviceRole, addressBookRevision: Int, nowMs: Long): Frame = frame(0x59) {
         u32(0) // previous client id
         raw(credentials.udid)
         u8(FLAGS)
@@ -91,8 +154,8 @@ internal object Login {
         raw(ByteArray(32))
         u16(0x33) // protocol version
         u64(0)
-        u16(GENERATION)
-        u8(1) // Wi-Fi
+        u16(addressBookRevision)
+        u8(role.network)
         u16(0) // mobile network type
         u64(nowMs)
     }
@@ -100,45 +163,46 @@ internal object Login {
     fun nonce(challenge: ByteArray): ByteArray = with(ByteReader(challenge, 4)) { raw(32) }
 
     /** [startupCounter] must be higher than in every earlier login of this device. */
-    fun answer(credentials: DeviceCredentials, profile: DeviceProfile, proof: ByteArray, startupCounter: Long): Frame =
+    fun answer(
+        credentials: DeviceCredentials,
+        profile: DeviceProfile,
+        proof: ByteArray,
+        startupCounter: Long,
+        addressBookRevision: Int,
+    ): Frame =
         frame(0x5b) {
             raw(credentials.udid)
-            raw(CLIENT_VERSION)
+            raw(profile.role.version)
             raw(proof)
             u8(FLAGS)
             u8(1) // Wi-Fi
-            string("wlan0")
-            string("02:00:00:00:00:00") // what Android reports to apps
-            string(DeviceProfile.APP_VERSION)
+            string(profile.role.networkInterface)
+            string(profile.role.networkAddress)
+            string(profile.role.appVersion)
             u16(0) // MCC and MNC of the mobile network, left empty
             u8(0)
             string("") // carrier
             string(profile.model)
-            string("Android")
+            string(profile.role.system)
             string(profile.osVersion)
             u32(0)
             u64(0)
-            u32(0x00330000)
+            u32(profile.role.features)
             u16(0)
             u8(0)
             string("")
-            u16(GENERATION)
+            u16(addressBookRevision)
             u16(0) // mobile network type
             string(profile.sessionId)
             raw(profile.identityKey)
-            u32(NOTIFICATIONS)
+            u32(profile.role.notifications)
             raw(profile.fallbackKey)
             raw(profile.fallbackRatchetKey)
-            list(CAPABILITIES) { string(it) }
+            list(profile.role.capabilities) { string(it) }
             u64(startupCounter)
             string("")
             string("")
         }
-
-    private val CAPABILITIES = (
-        "AD AG AL BD BL BV BzMC BzMS BzS1 BzSB BzSM CC CH CM CN CoCS CoCT CoDI CoDT CoML CoMR CoNI CoNL CoNO CoTN CoWP " +
-            "D3 D4 DA DI DL DM EM GF HT IH L1 LN LS M2 MC MM MN O1 ON P10 PT PY RC RT SA SMA SN SSC TC VP2 VPI"
-        ).split(' ')
 }
 
 /** Keeps the connection open; the server answers with its clock and the timestamp it was sent. */
@@ -146,12 +210,18 @@ object KeepAlive {
     private const val REQUEST = 6
 
     /** [isInForeground] is what makes an account online for the others. */
-    fun request(timestampMs: Long, communitiesCursor: Long, isInForeground: Boolean): Frame = frame(REQUEST) {
-        u8(0x10).u8(0)
+    fun request(timestampMs: Long, communitiesCursor: Long, isInForeground: Boolean, role: DeviceRole = DeviceRole.PHONE): Frame =
+        request(0x10, timestampMs, communitiesCursor, if (isInForeground) 0 else 1, role)
+
+    /** From a device that waits to be linked and has no account yet. */
+    internal fun waiting(timestampMs: Long): Frame = request(0x18, timestampMs, 0, 3, DeviceRole.LINKED)
+
+    private fun request(flags: Int, timestampMs: Long, communitiesCursor: Long, mode: Int, role: DeviceRole) = frame(REQUEST) {
+        u8(flags).u8(0)
         u64(timestampMs)
         u64(communitiesCursor)
-        u8(if (isInForeground) 0 else 1)
-        u16(Login.KEEP_ALIVE_MS)
+        u8(mode)
+        u16(role.mobileNetwork)
         repeat(6) { u32(0) }
     }
 

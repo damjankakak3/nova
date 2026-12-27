@@ -14,20 +14,14 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import org.w3c.dom.Element
-import org.xml.sax.InputSource
-import org.xml.sax.SAXException
 import java.io.IOException
-import java.io.StringReader
 import java.net.URLEncoder
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.Locale
 import java.util.UUID
-import javax.xml.parsers.DocumentBuilderFactory
 
 /** A phone number, split the way the registration needs it. [country] is the two-letter code. */
 data class PhoneNumber(val callingCode: String, val national: String, val country: String) {
@@ -92,10 +86,20 @@ class Registration(
     private val network: PhoneNetwork = PhoneNetwork(),
     private val mobileData: (suspend () -> OkHttpClient)? = null,
 ) {
-    private var udid = randomBytes(UDID_SIZE)
+    private var udid = randomBytes(DeviceCredentials.UDID_SIZE)
     private val preRegisterId = Base64.getEncoder().encodeToString(SecureRandom().nextLong().toString().toByteArray())
     private val language = device.language.viberLanguage()
     private val manufacturer = device.manufacturer.lowercase(Locale.US).ifBlank { "android" }
+    private val server = ActivationServer(http) {
+        header("User-Agent", "Android")
+        header("x-client-type", "android")
+        header("x-client-os", "Android_${device.osVersion}")
+        header("x-client-version", VERSION)
+        header("x-client-device", manufacturer)
+        header("x-request-id", UUID.randomUUID().toString())
+        header("x-client-language", language)
+        header("x-client-phone-cc", phone.callingCode)
+    }
     private var callFlow = 0
     private var hasCalled = false
     private var messagesSent = 0
@@ -116,12 +120,12 @@ class Registration(
     suspend fun begin(): DeviceCredentials? {
         var reply = register()
         if (reply.status in UDID_TAKEN) {
-            udid = randomBytes(UDID_SIZE)
+            udid = randomBytes(DeviceCredentials.UDID_SIZE)
             reply = register()
         }
         needsPin = reply.status in PIN_NEEDED
         if (reply.text("SkipActivation") == "1") {
-            return reply.credentials() ?: throw IOException("the server skipped the code but sent no credentials")
+            return reply.credentials(udid) ?: throw IOException("the server skipped the code but sent no credentials")
         }
         when (reply.status) {
             OK, "2" -> channel = CodeChannel.SMS
@@ -165,7 +169,7 @@ class Registration(
         val reply = post("ActivateUser", *fields.toTypedArray())
         if (reply.status == "124") needsPin = true
         if (reply.status != OK) throw reply.refusal()
-        return reply.credentials() ?: throw IOException("the server accepted the code but sent no credentials")
+        return reply.credentials(udid) ?: throw IOException("the server accepted the code but sent no credentials")
     }
 
     /** The fields and their order are those of the official app. */
@@ -209,7 +213,7 @@ class Registration(
      * The carrier sees the number of the SIM card that mobile data goes through, and answers the login page it opens
      * with a redirect that carries a code. Viber trades that code for the activation code.
      */
-    private suspend fun checkWithCarrier(reply: Reply): String {
+    private suspend fun checkWithCarrier(reply: ActivationReply): String {
         val params = reply.child("SnaParams") ?: throw IOException("the server wants a carrier check but sent no details")
         val cellular = mobileData?.invoke() ?: throw reply.refusal()
         fun param(name: String) = params.text(name).orEmpty()
@@ -250,7 +254,7 @@ class Registration(
             put("authorizationCode", authorizationCode)
         }.toString()
         val address = "https://registration-api.viber.com/v1/device/${udid.toHex()}/sna/verify"
-        val answer = send(address, json.toRequestBody(JSON)) { response ->
+        val answer = server.send(address, json.toRequestBody(JSON)) { response ->
             if (!response.isSuccessful) throw IOException("the carrier check failed: HTTP ${response.code} ${response.excerpt()}")
             Json.parseToJsonElement(response.body!!.string()) as? JsonObject
         }
@@ -263,7 +267,7 @@ class Registration(
         return runInterruptible(Dispatchers.IO) { newCall(request).execute() }
     }
 
-    private suspend fun post(function: String, vararg fields: Pair<String, String>): Reply {
+    private suspend fun post(function: String, vararg fields: Pair<String, String>): ActivationReply {
         val xml = buildString {
             append("<${function}Request>\n")
             for ((tag, value) in fields) {
@@ -272,82 +276,7 @@ class Registration(
             append("</${function}Request>")
         }
         // Spaces as %20 and no charset in the type, as the official app's HTTP library writes it.
-        val body = ("XMLDOC=" + URLEncoder.encode(xml, "UTF-8").replace("+", "%20")).toByteArray().toRequestBody(FORM)
-        return send("$ADDRESS?function=$function", body) { response ->
-            if (!response.isSuccessful) throw IOException("$function: HTTP ${response.code} ${response.excerpt()}")
-            Reply.parse(response.body!!.string(), function)
-        }
-    }
-
-    /** Follows redirects by hand, sending the same request on, but only to Viber over HTTPS. */
-    private suspend fun <T> send(address: String, body: RequestBody, read: (Response) -> T): T {
-        var url = address.toHttpUrl()
-        repeat(MAX_REDIRECTS) {
-            val request = Request.Builder().url(url)
-                .header("User-Agent", "Android")
-                .header("x-client-type", "android")
-                .header("x-client-os", "Android_${device.osVersion}")
-                .header("x-client-version", VERSION)
-                .header("x-client-device", manufacturer)
-                .header("x-request-id", UUID.randomUUID().toString())
-                .header("x-client-language", language)
-                .header("x-client-phone-cc", phone.callingCode)
-                .post(body)
-                .build()
-            var answer: Result<T>? = null
-            val location = runInterruptible(Dispatchers.IO) {
-                http.newCall(request).execute().use { response ->
-                    if (response.isRedirect) {
-                        response.header("Location") ?: throw IOException("redirect without an address")
-                    } else {
-                        answer = Result.success(read(response))
-                        null
-                    }
-                }
-            }
-            answer?.let { return it.getOrThrow() }
-            url = url.resolve(checkNotNull(location)) ?: throw IOException("redirect to $location")
-            if (!url.isHttps || !(url.host == "viber.com" || url.host.endsWith(".viber.com"))) {
-                throw IOException("the registration server redirected away from Viber: ${url.host}")
-            }
-        }
-        throw IOException("the registration server redirected too many times")
-    }
-
-    private class Reply(private val root: Element, private val function: String) {
-        val status = text("Status").orEmpty()
-
-        fun text(name: String): String? = root.text(name)
-
-        fun child(name: String): Element? = root.child(name)
-
-        fun refusal() = RegistrationRefused(
-            REASONS[status] ?: RegistrationRefused.Reason.OTHER, status, function, text("ErrorMessage") ?: text("Message").orEmpty(),
-        )
-
-        companion object {
-            fun parse(xml: String, function: String): Reply {
-                val root = try {
-                    val factory = DocumentBuilderFactory.newInstance().apply {
-                        runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-                        runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-                        runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-                        isExpandEntityReferences = false
-                    }
-                    factory.newDocumentBuilder().parse(InputSource(StringReader(xml.removePrefix("\uFEFF").trim()))).documentElement
-                } catch (failure: SAXException) {
-                    throw IOException("$function: the server sent something unreadable", failure)
-                }
-                if (root.tagName != "${function}Response") throw IOException("$function: the server answered with <${root.tagName}>")
-                return Reply(root, function)
-            }
-        }
-    }
-
-    private fun Reply.credentials(): DeviceCredentials? {
-        val deviceKey = text("DeviceKey") ?: return null
-        val memberId = text("MID") ?: text("mid") ?: return null
-        return DeviceCredentials(udid, deviceKey.hexToBytes(), memberId)
+        return server.post(ADDRESS, function, URLEncoder.encode(xml, "UTF-8").replace("+", "%20"))
     }
 
     private companion object {
@@ -355,26 +284,14 @@ class Registration(
 
         /** The official release whose registration requests these are. */
         const val VERSION = DeviceProfile.APP_VERSION
-        const val UDID_SIZE = 20
-        const val OK = "1"
+        const val OK = ActivationReply.OK
         const val MAX_REDIRECTS = 10
 
         /** The official app writes its requests three spaces deep, one field to a line. */
         const val INDENT = "   "
-        val FORM = "application/x-www-form-urlencoded".toMediaType()
         val JSON = "application/json".toMediaType()
         val UDID_TAKEN = setOf("102", "109", "119")
         val PIN_NEEDED = setOf("2", "137", "138", "140", "142")
-        val REASONS = mapOf(
-            "0" to RegistrationRefused.Reason.BLOCKED,
-            "104" to RegistrationRefused.Reason.WRONG_NUMBER,
-            "121" to RegistrationRefused.Reason.WRONG_NUMBER,
-            "122" to RegistrationRefused.Reason.WRONG_NUMBER,
-            "107" to RegistrationRefused.Reason.EXPIRED,
-            "108" to RegistrationRefused.Reason.WRONG_CODE,
-            "124" to RegistrationRefused.Reason.WRONG_PIN,
-        ) + listOf("113", "123", "129", "130", "133", "134", "135")
-            .associateWith { RegistrationRefused.Reason.TOO_MANY_ATTEMPTS }
 
         /** What the official app sends for a user who has not answered its consent questions. */
         const val CONSENTS = """{"consents":[{"type":1,"status_code":2,"extra_data":{"consent_extra_data":[{}]}},""" +
@@ -393,15 +310,6 @@ class Registration(
         fun String.mcc() = if (length >= 3) take(3) else ""
         fun String.mnc() = if (length > 3) drop(3) else ""
 
-        fun Element.child(name: String): Element? {
-            val nodes = childNodes
-            return (0 until nodes.length).map(nodes::item).firstOrNull { it is Element && it.tagName == name } as Element?
-        }
-
-        fun Element.text(name: String): String? = child(name)?.textContent?.trim()?.ifEmpty { null }
-
-        fun Response.excerpt() = body?.string().orEmpty().take(200).replace('\n', ' ')
-
         /** Viber wants today's codes for the few languages that Java still calls by their old ones. */
         fun String.viberLanguage() = when (val code = lowercase(Locale.US).substringBefore('-').substringBefore('_')) {
             "in" -> "id"
@@ -412,11 +320,4 @@ class Registration(
             else -> code
         }
     }
-}
-
-internal fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
-
-internal fun String.hexToBytes(): ByteArray {
-    if (length % 2 != 0 || any { it.digitToIntOrNull(16) == null }) throw IOException("not a hexadecimal number")
-    return ByteArray(length / 2) { substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 }

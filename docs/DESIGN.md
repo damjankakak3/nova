@@ -23,7 +23,7 @@ message Nova sends or reads. It keeps no state except the connection, and never 
 | `group`, `contact`, `device` | Group management, people and presence, linked devices |
 | `media` | File encryption, upload and download |
 | `call` | Call signalling, one to one and in groups |
-| `account` | Phone number activation |
+| `account` | Phone number activation, session files |
 
 Outgoing messages are functions that return a `Frame`. Incoming messages are classes with a `TYPE` constant
 and a `read(body)` function. They expose only fields the app uses and skip the rest with a short comment.
@@ -81,4 +81,8 @@ hold a copy of what the database knows.
 - **Media requests have sorted parameters.** The media server answers HTTP 425 to any other order.
 - **Finding faults.** After `adb shell setprop log.tag.Nova DEBUG` and a restart of the app, the log lists the type and
   size of every message in both directions, never the content.
+- **A phone or a linked device.** Viber keeps an account on one phone, so Nova can also link itself to that phone by a QR
+  code (`protocol/device/DeviceLinking.kt`). It then passes for Viber for Linux, as `DeviceRole` describes, and shares the
+  identity key of the account. A linked device leaves the account's settings alone, and it has to start the sessions with
+  the other devices itself, or they would not get what it sends.
 - **One account per installation.**

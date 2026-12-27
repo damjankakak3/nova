@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MarkChatRead
 import androidx.compose.material.icons.rounded.MarkChatUnread
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.DropdownMenu
@@ -62,21 +64,26 @@ import hu.xtn.nova.ui.components.BackButton
 import hu.xtn.nova.ui.components.ConfirmDialog
 import hu.xtn.nova.ui.components.EmptyState
 import hu.xtn.nova.ui.components.FilterChips
+import hu.xtn.nova.ui.components.SettingRow
+import hu.xtn.nova.ui.components.Sheet
 import hu.xtn.nova.ui.navigation.ArchivedChatsRoute
 import hu.xtn.nova.ui.navigation.ChatsRoute
 import hu.xtn.nova.ui.navigation.ConnectionRoute
 import hu.xtn.nova.ui.navigation.ContactsRoute
 import hu.xtn.nova.ui.navigation.ConversationRoute
+import hu.xtn.nova.ui.navigation.LinkRoute
 import hu.xtn.nova.ui.navigation.NewGroupRoute
 import hu.xtn.nova.ui.navigation.SearchRoute
 import hu.xtn.nova.ui.navigation.openTab
 import hu.xtn.nova.ui.sessionViewModel
 import hu.xtn.nova.ui.settings.StatusDot
 import hu.xtn.nova.ui.settings.connectionStatus
+import hu.xtn.nova.ui.signin.LinkScreen
 
 fun NavGraphBuilder.chatsScreens(navController: NavController) {
     composable<ChatsRoute> { ChatsScreen(navController, showsArchive = false) }
     composable<ArchivedChatsRoute> { ChatsScreen(navController, showsArchive = true) }
+    composable<LinkRoute> { LinkScreen(onBack = { navController.popBackStack() }) }
 }
 
 @Composable
@@ -145,6 +152,7 @@ private fun PaddingValues.withRoomForButton() = PaddingValues(top = calculateTop
 @Composable
 private fun ChatsBar(state: ChatsState, navController: NavController) {
     var isMenuOpen by remember { mutableStateOf(false) }
+    var isReturning by remember { mutableStateOf(false) }
     val context = LocalContext.current
     TopAppBar(
         title = {
@@ -158,7 +166,7 @@ private fun ChatsBar(state: ChatsState, navController: NavController) {
         },
         actions = {
             if (state.connection is ConnectionState.SignedOut) {
-                TextButton(context.container::signOut) { Text(stringResource(R.string.sign_in_again)) }
+                TextButton({ isReturning = true }) { Text(stringResource(R.string.sign_in_again)) }
             }
             IconButton({ navController.navigate(SearchRoute()) }) { Icon(Icons.Rounded.Search, stringResource(R.string.search)) }
             Box {
@@ -175,6 +183,29 @@ private fun ChatsBar(state: ChatsState, navController: NavController) {
                 }
             }
         },
+    )
+    if (isReturning) {
+        SignInAgainSheet({ navController.navigate(LinkRoute) }, context.container::signOut, onDismiss = { isReturning = false })
+    }
+}
+
+/** The ways back into an account that another phone has taken over. */
+@Composable
+private fun SignInAgainSheet(onLink: () -> Unit, onSignOut: () -> Unit, onDismiss: () -> Unit) {
+    var isSigningOut by remember { mutableStateOf(false) }
+    Sheet(onDismiss) {
+        SettingRow(
+            stringResource(R.string.link_with_code), Modifier.clickable { onDismiss(); onLink() },
+            Icons.Rounded.QrCode2, stringResource(R.string.link_again_hint),
+        )
+        SettingRow(
+            stringResource(R.string.sign_in_with_number), Modifier.clickable { isSigningOut = true },
+            Icons.Rounded.Dialpad, stringResource(R.string.sign_out_warning),
+        )
+    }
+    if (isSigningOut) ConfirmDialog(
+        stringResource(R.string.sign_out_question), stringResource(R.string.sign_out), onSignOut, { isSigningOut = false },
+        text = stringResource(R.string.sign_out_warning),
     )
 }
 

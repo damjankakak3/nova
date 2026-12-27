@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import hu.xtn.nova.account.Account
 import hu.xtn.nova.account.AccountStore
+import hu.xtn.nova.account.Country
 import hu.xtn.nova.backup.unpackBackup
 import hu.xtn.nova.connection.NetworkMonitor
 import hu.xtn.nova.data.Contact
@@ -11,6 +12,7 @@ import hu.xtn.nova.data.NovaDatabase
 import hu.xtn.nova.data.SettingsStore
 import hu.xtn.nova.data.StoredPreKey
 import hu.xtn.nova.media.MediaFiles
+import hu.xtn.nova.protocol.device.LinkedAccount
 import hu.xtn.nova.protocol.e2e.PreKey
 import java.io.IOException
 import java.io.InputStream
@@ -20,6 +22,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+
+/** The chats on this phone belong to another account than the one it has been linked to. */
+class OtherAccount : Exception()
 
 /** The objects that live as long as the process. */
 class AppContainer(private val context: Context) {
@@ -42,6 +47,38 @@ class AppContainer(private val context: Context) {
     }
 
     /**
+     * Uses an account that this phone has been linked to. The chats stay if the phone was signed in to the same account
+     * before, which happens when the account is registered on another phone.
+     */
+    suspend fun link(linked: LinkedAccount) {
+        val country = Country.ofCallingCode(linked.callingCode).code
+        val account = Account.create(linked.credentials, country, linked.keys, isLinked = true)
+        val previous = _session.value
+        if (previous != null && previous.account.memberId != account.memberId) throw OtherAccount()
+        if (previous == null) settings.update { it.copy(isInvisibleOnServer = false) }
+        val current = previous ?: AccountSession(context, account, settings, network)
+        current.database.withTransaction {
+            current.forgetSessions()
+            current.contacts.forgetRevision()
+            current.database.keys().deleteAllPreKeys()
+            current.database.keys().addPreKeys(linked.preKeys.map(StoredPreKey::of))
+            current.database.counters().skipLogins(linked.logins)
+            val contacts = current.database.contacts()
+            if (contacts.find(account.memberId) == null) contacts.put(listOf(Contact(account.memberId, phone = linked.phone)))
+        }
+        previous?.close()
+        begin(if (previous == null) current else AccountSession(context, account, settings, network))
+    }
+
+    /** Sessions are lost with the device they were made for, and so is what was waiting to be sent in them. */
+    private suspend fun AccountSession.forgetSessions() {
+        database.keys().deleteAllSessions()
+        database.outbox().removeAll()
+        database.messages().giveUpQueued()
+        groups.forgetRecovery()
+    }
+
+    /**
      * Continues with the account and the messages of a backup. The sessions with other people have moved on since
      * it was made, so new ones are started; the keys of groups can catch up. What was waiting then may have been
      * sent long ago.
@@ -51,13 +88,9 @@ class AppContainer(private val context: Context) {
         val files = MediaFiles(context)
         try {
             val saved = withContext(Dispatchers.IO) { backup.use { unpackBackup(context, it, password, files, settings) } }
-            val session = AccountSession(context, Account.create(saved.credentials, saved.country, saved.keys), settings, network)
-            session.database.withTransaction {
-                session.database.keys().deleteAllSessions()
-                session.database.outbox().removeAll()
-                session.database.messages().giveUpQueued()
-                session.groups.forgetRecovery()
-            }
+            val account = Account.create(saved.credentials, saved.country, saved.keys, saved.isLinked)
+            val session = AccountSession(context, account, settings, network)
+            session.database.withTransaction { session.forgetSessions() }
             begin(session)
         } catch (failure: Exception) {
             NovaDatabase.delete(context)

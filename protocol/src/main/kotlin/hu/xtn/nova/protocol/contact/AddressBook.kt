@@ -38,19 +38,19 @@ class AddressBookUpdate(
             val removedPhones = list32(2) { string() }
             AddressBookUpdate(u64(), baseRevision, revision, added + changed, removedPhones)
         }
-
-        private fun ByteReader.entry(): AddressBookEntry {
-            val memberId = string()
-            string() // Viber id
-            val phone = string()
-            val name = string()
-            string() // name to sort by
-            val photoId = string()
-            details()
-            u32() // flags
-            return AddressBookEntry(memberId, phone, name, photoId.ifBlank { null })
-        }
     }
+}
+
+private fun ByteReader.entry(): AddressBookEntry {
+    val memberId = string()
+    string() // Viber id
+    val phone = string()
+    val name = string()
+    string() // name to sort by
+    val photoId = string()
+    details()
+    u32() // flags
+    return AddressBookEntry(memberId, phone, name, photoId.ifBlank { null })
 }
 
 fun addressBookUpdateAck(udid: ByteArray, token: Long, revision: Long): Frame = frame(281) {
@@ -58,4 +58,28 @@ fun addressBookUpdateAck(udid: ByteArray, token: Long, revision: Long): Frame = 
     u64(token)
     u16(0)
     u32(revision)
+}
+
+/** A part of the address book of the phone that this device is linked to. Repeated until [phoneAddressBookAck]. */
+class PhoneAddressBook(val saved: List<AddressBookEntry>, val revision: Int, val isLast: Boolean, val sequence: Long) {
+    companion object {
+        const val TYPE = 410
+
+        fun read(body: ByteArray) = with(ByteReader(body)) {
+            skip(20) // udid
+            skip(4) // context
+            val saved = list(18) { entry() }
+            val revision = u16()
+            val isLast = u8() != 0
+            skip(1) // whether this replaces everything before
+            PhoneAddressBook(saved, revision, isLast, u32())
+        }
+    }
+}
+
+fun phoneAddressBookAck(udid: ByteArray, part: PhoneAddressBook): Frame = frame(171) {
+    raw(udid)
+    u16(part.revision)
+    u8(if (part.isLast) 1 else 0)
+    u32(part.sequence)
 }

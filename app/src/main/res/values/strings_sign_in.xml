@@ -26,4 +26,12 @@
     <string name="too_many_attempts">Too many attempts. Try again later.</string>
     <string name="sign_in_failed">Sign-in failed.</string>
     <string name="no_connection">No connection.</string>
+    <string name="link_with_code">Link with a QR code</string>
+    <string name="link_with_code_hint">Viber on your other phone stays signed in.</string>
+    <string name="link_again_hint">Keeps the chats. Viber on your other phone stays signed in.</string>
+    <string name="scan_this_code">Scan this code with Viber on your other phone: More &gt; QR code scanner</string>
+    <string name="code_scanned">Scanned. Keep Viber open on your other phone.</string>
+    <string name="new_code">New code</string>
+    <string name="other_account">The chats on this phone belong to another account. Sign out first.</string>
+    <string name="sign_in_with_number">Sign in with the phone number</string>
 </resources>

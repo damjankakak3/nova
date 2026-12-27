@@ -40,6 +40,7 @@ import hu.xtn.nova.R
 import hu.xtn.nova.protocol.device.DeviceKind
 import hu.xtn.nova.protocol.device.LinkedDevice
 import hu.xtn.nova.protocol.device.PairingCode
+import hu.xtn.nova.ui.LocalSession
 import hu.xtn.nova.ui.Requests
 import hu.xtn.nova.ui.components.BackButton
 import hu.xtn.nova.ui.components.EmptyState
@@ -90,7 +91,8 @@ fun LinkedDevicesScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.linked_devices)) }, navigationIcon = { BackButton(onBack) }) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            // Only the phone of the account can link others.
+            if (!LocalSession.current.account.isLinked) ExtendedFloatingActionButton(
                 { Text(stringResource(R.string.scan_code)) },
                 { Icon(Icons.Rounded.QrCodeScanner, null) },
                 { camera.launch(Manifest.permission.CAMERA) },

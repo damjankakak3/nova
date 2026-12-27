@@ -15,6 +15,9 @@ class DeviceCredentials(
 
     companion object {
         const val UDID_SIZE = 20
+
+        /** For a device that waits to be linked. It has no key yet, and the server expects this one in its place. */
+        internal fun unlinked(udid: ByteArray) = DeviceCredentials(udid, ByteArray(32) { 0x55 }, memberId = "unlinked")
     }
 }
 
@@ -33,7 +36,7 @@ internal class ChannelKeys(
             0x12, 0x6c, 0x6f, 0x15, 0x83, 0xab, 0x90, 0x44, 0xf2, 0x86, 0x02, 0xc1, 0xe6, 0x64, 0x64, 0xe9,
         )
 
-        fun derive(credentials: DeviceCredentials, serverNonce: ByteArray): ChannelKeys {
+        fun derive(credentials: DeviceCredentials, serverNonce: ByteArray, role: DeviceRole = DeviceRole.PHONE): ChannelKeys {
             val deviceSecret = hmacSha256(APP_SECRET, credentials.udid, credentials.deviceKey)
             val master = hmacSha256(deviceSecret, serverNonce)
             return ChannelKeys(
@@ -41,7 +44,7 @@ internal class ChannelKeys(
                 receiveCipher = hmacSha256(master, label(43)),
                 sendMac = hmacSha256(master, label(44)),
                 receiveMac = hmacSha256(master, label(45)),
-                loginProof = hmacSha256(hmacSha256(deviceSecret, label(46)), credentials.udid, CLIENT_VERSION, serverNonce),
+                loginProof = hmacSha256(hmacSha256(deviceSecret, label(46)), credentials.udid, role.version, serverNonce),
             )
         }
 
@@ -50,6 +53,3 @@ internal class ChannelKeys(
         private fun byteArrayOf(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
     }
 }
-
-/** Protocol version 0x33, platform 4 (Android) and build 0x011afb, as the login challenge expects them. */
-internal val CLIENT_VERSION = buildBytes { u16(0x33).u16(4).u8(0xfb).u8(0x1a).u8(0x01) }

@@ -38,6 +38,20 @@ class ViberConnectionTest {
     }
 
     @Test
+    fun `follows the server to another one`() = runBlocking {
+        FakeServer(credentials).use { second ->
+            FakeServer(credentials, redirectTo = second.port).use { first ->
+                first.start { null }
+                second.start { frame -> Frame(KeepAlive.Reply.TYPE, frame.body) }
+                open(first).use { connection ->
+                    connection.send(Frame(6, byteArrayOf(4)))
+                    assertContentEquals(byteArrayOf(4), connection.frames.first().body)
+                }
+            }
+        }
+    }
+
+    @Test
     fun `reports why a login was refused`() = runBlocking {
         FakeServer(credentials, refuseWith = 3).use { server ->
             server.start { null }

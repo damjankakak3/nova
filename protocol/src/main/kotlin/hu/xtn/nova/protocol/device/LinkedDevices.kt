@@ -79,3 +79,25 @@ class OtherDeviceData(val token: Long) {
 }
 
 fun otherDeviceDataAck(udid: ByteArray, token: Long): Frame = frame(486) { raw(udid).u64(token) }
+
+/**
+ * What the phone knows about the keys of other people, signed by it, for a device that is linked to it. Nova asks the
+ * server for keys itself, but this is repeated until it is confirmed with [peerKeyListAck].
+ */
+class PeerKeyList(val token: Long) {
+    companion object {
+        const val TYPE = 382
+
+        fun read(body: ByteArray) = with(ByteReader(body)) {
+            list32(43) {
+                string() // phone number
+                skip(1)
+                skip(32) // key
+                skip(8)
+            }
+            PeerKeyList(u64())
+        }
+    }
+}
+
+fun peerKeyListAck(token: Long): Frame = frame(347) { u64(token) }

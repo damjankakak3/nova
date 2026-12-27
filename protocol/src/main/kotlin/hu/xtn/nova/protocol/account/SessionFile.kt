@@ -18,7 +18,13 @@ import java.util.zip.ZipOutputStream
  * A signed-in device in a file, to move it to another installation without registering again. Whoever has the
  * file has the account. Only one installation can use it at a time.
  */
-class SessionFile(val credentials: DeviceCredentials, val keys: DeviceKeys, val preKeys: List<PreKey>) {
+class SessionFile(
+    val credentials: DeviceCredentials,
+    val keys: DeviceKeys,
+    val preKeys: List<PreKey>,
+    /** Whether the device is linked to the account's phone rather than being it. */
+    val isLinked: Boolean = false,
+) {
 
     fun write(output: OutputStream) = ZipOutputStream(output).use { zip ->
         zip.putNextEntry(ZipEntry(CREDENTIALS))
@@ -26,6 +32,7 @@ class SessionFile(val credentials: DeviceCredentials, val keys: DeviceKeys, val 
         properties["udid"] = credentials.udid.toHex()
         properties["deviceKey"] = credentials.deviceKey.toHex()
         properties["memberId"] = credentials.memberId
+        properties["linked"] = "$isLinked"
         properties.store(zip, null)
         zip.putNextEntry(ZipEntry(KEYS))
         zip.write(
@@ -71,7 +78,7 @@ class SessionFile(val credentials: DeviceCredentials, val keys: DeviceKeys, val 
                     skip(KeyPair.KEY_SIZE) // the public half
                     PreKey(KeyPair(raw(KeyPair.KEY_SIZE)), KeyPair(raw(KeyPair.KEY_SIZE)))
                 }
-                SessionFile(credentials, DeviceKeys(identity, fallback), preKeys)
+                SessionFile(credentials, DeviceKeys(identity, fallback), preKeys, isLinked = properties.getProperty("linked") == "true")
             }
         }
     }

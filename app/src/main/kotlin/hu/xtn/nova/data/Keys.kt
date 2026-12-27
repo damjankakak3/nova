@@ -71,6 +71,9 @@ interface KeyDao {
     @Query("DELETE FROM pre_keys WHERE publicKey = :publicKey")
     suspend fun deletePreKey(publicKey: String)
 
+    @Query("DELETE FROM pre_keys")
+    suspend fun deleteAllPreKeys()
+
     @Query("SELECT * FROM peer_identities WHERE memberId = :memberId")
     suspend fun identity(memberId: String): PeerIdentity?
 

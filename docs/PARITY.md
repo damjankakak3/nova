@@ -30,7 +30,8 @@ What `viber-client-code` could do, and where it is in Nova. "Live" means tried a
 | Linked devices | settings | |
 | Backup into an encrypted file, moving to another phone, which the development client lacked | settings, storage; sign-in | yes |
 | Messages that cannot be decrypted keep their place until they are sent again, also new | conversation | yes |
-| Sign-in by phone number or session file | sign-in | session file |
+| Sign-in by phone number or session file | sign-in | yes |
+| Linking to another phone by QR code, which stays signed in | sign-in; chats, sign in again | yes, except keeping the chats |
 
 Left out on purpose: the diagnostics card and call statistics, which were tools for development, and the hook
 for a GIF search, which never had a service behind it. GIFs come from the gallery or the keyboard.

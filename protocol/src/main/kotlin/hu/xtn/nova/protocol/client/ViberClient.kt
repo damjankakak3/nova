@@ -46,6 +46,9 @@ interface ClientStore {
     /** Returns a higher number on every call, also after a restart. */
     suspend fun nextStartupCounter(): Long
     suspend fun communitiesCursor(): Long
+
+    /** The revision of the last address book that the phone of a linked device has shared. */
+    suspend fun addressBookRevision(): Int
 }
 
 /**
@@ -194,7 +197,7 @@ class ViberClient(
 
     /** Returns only by throwing, when the connection ends. */
     private suspend fun runConnection(server: ServerAddress, onOnline: () -> Unit) {
-        val opened = ViberConnection.open(credentials, profile, store.nextStartupCounter(), server)
+        val opened = ViberConnection.open(credentials, profile, store.nextStartupCounter(), server, store.addressBookRevision())
         try {
             coroutineScope {
                 val inbox = Channel<Frame>(Channel.UNLIMITED)
@@ -224,7 +227,7 @@ class ViberClient(
 
     private suspend fun keepAlive() {
         val startedAt = System.nanoTime()
-        request(KeepAlive.request(System.currentTimeMillis(), store.communitiesCursor(), isInForeground)) { it.type == KeepAlive.Reply.TYPE }
+        request(KeepAlive.request(System.currentTimeMillis(), store.communitiesCursor(), isInForeground, profile.role)) { it.type == KeepAlive.Reply.TYPE }
         _lastCheck.value = ServerCheck(System.currentTimeMillis(), roundTripMs = (System.nanoTime() - startedAt) / 1_000_000)
     }
 

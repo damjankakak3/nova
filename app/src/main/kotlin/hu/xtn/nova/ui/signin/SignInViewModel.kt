@@ -122,7 +122,7 @@ class SignInViewModel(private val container: AppContainer, country: Country, pri
 
     private suspend fun importSession(context: Context, file: Uri) {
         val session = withContext(Dispatchers.IO) { context.read(file).use(SessionFile::read) }
-        container.signIn(Account.create(session.credentials, state.value.country.code, session.keys), preKeys = session.preKeys)
+        container.signIn(Account.create(session.credentials, state.value.country.code, session.keys, session.isLinked), preKeys = session.preKeys)
     }
 
     override fun onCleared() = mobileData.release()

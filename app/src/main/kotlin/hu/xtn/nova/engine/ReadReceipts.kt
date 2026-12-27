@@ -17,12 +17,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Tells the senders, and this account's other devices, what has been read. */
 class ReadReceipts(
-    account: Account,
+    private val account: Account,
     private val client: ViberClient,
     database: NovaDatabase,
     private val settings: SettingsStore,
@@ -35,7 +36,9 @@ class ReadReceipts(
     fun start() = scope.launch {
         client.state.map { it is ConnectionState.Online }.distinctUntilChanged().collectLatest { isOnline ->
             if (isOnline) coroutineScope {
-                launch { settings.settings.map { it.sendsReadReceipts }.distinctUntilChanged().collect(::share) }
+                // A linked device leaves the setting as it is on the phone until it is changed here.
+                val changes = settings.settings.map { it.sendsReadReceipts }.distinctUntilChanged().drop(if (account.isLinked) 1 else 0)
+                launch { changes.collect(::share) }
                 chats.observeUnreportedReads().collect { it.forEach { chat -> report(chat) } }
             }
         }

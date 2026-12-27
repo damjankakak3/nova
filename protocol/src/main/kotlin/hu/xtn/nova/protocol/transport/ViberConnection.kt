@@ -1,5 +1,6 @@
 package hu.xtn.nova.protocol.transport
 
+import hu.xtn.nova.protocol.wire.ByteReader
 import hu.xtn.nova.protocol.wire.Frame
 import hu.xtn.nova.protocol.wire.MalformedMessage
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +16,7 @@ import java.io.BufferedInputStream
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.IOException
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -62,12 +64,37 @@ class ViberConnection private constructor(
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val LOGIN_TIMEOUT_MS = 10_000
 
-        /** @throws LoginRejected when the server answered but does not let this device in. */
+        private const val MAX_REDIRECTS = 3
+
+        /**
+         * Follows the server to another one if it wants that, as it does with linked devices. Those get the address book
+         * of the phone again unless [addressBookRevision] is that of the last one they got.
+         * @throws LoginRejected when the server answered but does not let this device in.
+         */
         suspend fun open(
             credentials: DeviceCredentials,
             profile: DeviceProfile,
             startupCounter: Long,
             server: ServerAddress = ServerAddress.KNOWN.first(),
+            addressBookRevision: Int = 1,
+        ): ViberConnection {
+            var address = server
+            repeat(MAX_REDIRECTS) {
+                try {
+                    return connect(credentials, profile, startupCounter, address, addressBookRevision)
+                } catch (redirect: Redirected) {
+                    address = redirect.server
+                }
+            }
+            throw IOException("the servers redirected too many times")
+        }
+
+        private suspend fun connect(
+            credentials: DeviceCredentials,
+            profile: DeviceProfile,
+            startupCounter: Long,
+            server: ServerAddress,
+            addressBookRevision: Int,
         ): ViberConnection = withContext(Dispatchers.IO) {
             val socket = Socket()
             try {
@@ -75,7 +102,7 @@ class ViberConnection private constructor(
                 socket.keepAlive = true
                 socket.connect(InetSocketAddress(server.host, server.port), CONNECT_TIMEOUT_MS)
                 socket.soTimeout = LOGIN_TIMEOUT_MS
-                logIn(socket, credentials, profile, startupCounter).also { socket.soTimeout = 0 }
+                logIn(socket, credentials, profile, startupCounter, addressBookRevision).also { socket.soTimeout = 0 }
             } catch (failure: Throwable) {
                 socket.close()
                 throw failure
@@ -87,20 +114,16 @@ class ViberConnection private constructor(
             credentials: DeviceCredentials,
             profile: DeviceProfile,
             startupCounter: Long,
+            addressBookRevision: Int,
         ): ViberConnection {
             val input = DataInputStream(BufferedInputStream(socket.getInputStream()))
             val output = socket.getOutputStream()
 
-            output.write(plain(Login.hello(credentials, System.currentTimeMillis()), counter = 0))
-            val keys = ChannelKeys.derive(credentials, Login.nonce(readPlain(input).expect(Login.CHALLENGE)))
-            output.write(plain(Login.answer(credentials, profile, keys.loginProof, startupCounter), counter = 1))
+            output.write(plain(Login.hello(credentials, profile.role, addressBookRevision, System.currentTimeMillis()), counter = 0))
+            val keys = ChannelKeys.derive(credentials, Login.nonce(readAnswer(input).expect(Login.CHALLENGE)), profile.role)
+            output.write(plain(Login.answer(credentials, profile, keys.loginProof, startupCounter, addressBookRevision), counter = 1))
 
-            // A refusal comes unencrypted and in place of the acknowledgement.
-            val acknowledgement = readPlain(input)
-            if (acknowledgement.type == LoginReply.TYPE) {
-                throw LoginRejected(LoginRejected.Reason.of(LoginReply.read(acknowledgement.body).status))
-            }
-            acknowledgement.expect(Login.CHALLENGE_ACCEPTED)
+            readAnswer(input).expect(Login.CHALLENGE_ACCEPTED)
 
             val cipher = RecordCipher(keys)
             val envelope = Envelope.open(cipher.open(input.readRecord()))
@@ -108,7 +131,10 @@ class ViberConnection private constructor(
             if (reply.status != 0) throw LoginRejected(LoginRejected.Reason.of(reply.status))
             if (reply.clientId == 0L || reply.clientId != envelope.clientId) throw MalformedMessage("client id mismatch")
             return ViberConnection(socket, input, cipher, reply.clientId, reply.keepAliveSeconds).apply {
-                if (reply.wantsIdentityKey) send(identityKey(profile.identityKey))
+                // A device that is being linked has none until the phone has shared it.
+                if (reply.wantsIdentityKey && !profile.identityKey.contentEquals(DeviceProfile.NO_KEY)) {
+                    send(identityKey(profile.identityKey))
+                }
             }
         }
 
@@ -117,9 +143,15 @@ class ViberConnection private constructor(
             return lengthPrefix(payload.size + 2) + payload
         }
 
-        private fun readPlain(input: DataInputStream): Frame {
+        /** Reads the next step of the login. A refusal or a redirect comes in its place, unencrypted as well. */
+        private fun readAnswer(input: DataInputStream): Frame {
             val record = input.readRecord()
-            return Envelope.open(record.copyOfRange(2, record.size)).frame
+            val frame = Envelope.open(record.copyOfRange(2, record.size)).frame
+            when (frame.type) {
+                LoginReply.TYPE -> throw LoginRejected(LoginRejected.Reason.of(LoginReply.read(frame.body).status))
+                Redirected.TYPE -> throw Redirected.read(frame.body)
+            }
+            return frame
         }
 
         /** Every record starts with its own total length. */
@@ -131,5 +163,20 @@ class ViberConnection private constructor(
         }
 
         private fun lengthPrefix(length: Int) = byteArrayOf(length.toByte(), (length shr 8).toByte())
+    }
+}
+
+/** The server names others that this device should use instead. */
+private class Redirected(val server: ServerAddress) : IOException("redirected to $server") {
+    companion object {
+        const val TYPE = 10
+
+        fun read(body: ByteArray): Redirected = with(ByteReader(body)) {
+            val servers = list(6) {
+                val address = raw(4).reversedArray()
+                ServerAddress(InetAddress.getByAddress(address).hostAddress!!, u16())
+            }
+            Redirected(servers.firstOrNull() ?: throw MalformedMessage("redirected to nowhere"))
+        }
     }
 }

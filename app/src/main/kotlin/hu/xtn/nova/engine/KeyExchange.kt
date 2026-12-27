@@ -72,6 +72,9 @@ class KeyExchange(
         val reply = client.request(query) { it.type == PeerKeys.TYPE && PeerKeys.read(it.body).memberId == memberId }
         val peer = PeerKeys.read(reply.body)
         if (!peer.isFound) throw PeerUnreachable(memberId)
+        if (memberId == account.memberId && !peer.identityKey.contentEquals(account.keys.identity.public)) {
+            Log.w("Nova", "the account has another identity key than this device")
+        }
 
         val started = peer.offers.map { PeerSession.initiate(account.keys.identity, peer.identityKey, it) }
         var startToken = 0L

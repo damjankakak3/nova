@@ -61,6 +61,9 @@ class Country(val code: String, val callingCode: String) {
             sharing.find { it.code in LARGEST } ?: sharing.firstOrNull()
         }
 
+        /** The country that uses a calling code, or the largest of them. */
+        fun ofCallingCode(code: String): Country = ofNumber(code) ?: byCode.getValue("US")
+
         /** Where the phone's SIM card is from, or else what its language suggests. */
         fun ofPhone(context: Context): Country {
             val telephony = context.getSystemService(TelephonyManager::class.java)

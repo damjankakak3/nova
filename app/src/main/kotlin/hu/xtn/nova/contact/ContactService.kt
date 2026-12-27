@@ -12,13 +12,16 @@ import hu.xtn.nova.engine.runCatchingNetwork
 import hu.xtn.nova.protocol.chat.EventKind
 import hu.xtn.nova.protocol.chat.MessageContent
 import hu.xtn.nova.protocol.client.ViberClient
+import hu.xtn.nova.protocol.contact.AddressBookEntry
 import hu.xtn.nova.protocol.contact.AddressBookUpdate
 import hu.xtn.nova.protocol.contact.LookupReply
 import hu.xtn.nova.protocol.contact.MAX_PEOPLE_PER_LOOKUP
 import hu.xtn.nova.protocol.contact.Person
+import hu.xtn.nova.protocol.contact.PhoneAddressBook
 import hu.xtn.nova.protocol.contact.addressBookUpdateAck
 import hu.xtn.nova.protocol.contact.lookUpMembers
 import hu.xtn.nova.protocol.contact.lookUpPhones
+import hu.xtn.nova.protocol.contact.phoneAddressBookAck
 import hu.xtn.nova.protocol.wire.Frame
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -48,6 +51,12 @@ class ContactService(
 
     fun register() {
         client.on(AddressBookUpdate.TYPE) { apply(AddressBookUpdate.read(it)) }
+        if (account.isLinked) client.on(PhoneAddressBook.TYPE) { body ->
+            val part = PhoneAddressBook.read(body)
+            save(part.saved)
+            if (part.isLast) counters.put(Counter(PHONE_ADDRESS_BOOK, part.revision.toLong()))
+            client.send(phoneAddressBookAck(account.credentials.udid, part))
+        }
     }
 
     /** The member id behind any id the server uses for a person, or the given id while the person is unknown. */
@@ -89,9 +98,10 @@ class ContactService(
     suspend fun syncAddressBook() {
         val names = addressBook.read(account.country)
         val known = contacts.all().associateBy { it.phone }
+        // A linked device also gets the names from the address book of the other phone, which this one may not know.
+        fun nameOf(contact: Contact) = names[contact.phone] ?: if (account.isLinked) contact.savedName else ""
         contacts.put(
-            known.values.filter { it.phone.isNotEmpty() && it.savedName != names[it.phone].orEmpty() }
-                .map { it.copy(savedName = names[it.phone].orEmpty()) },
+            known.values.filter { it.phone.isNotEmpty() && it.savedName != nameOf(it) }.map { it.copy(savedName = nameOf(it)) },
         )
         for (phones in (names.keys - known.keys).filter { lookups.tryUse(it) }.chunked(MAX_PEOPLE_PER_LOOKUP)) {
             store(lookUp { sequence -> lookUpPhones(account.credentials.udid, phones, sequence) }, names)
@@ -105,6 +115,12 @@ class ContactService(
         val chat = database.chats().findDirect(memberId) ?: return
         val now = System.currentTimeMillis()
         messageStore.addEvent(chat, MessageContent.Event(EventKind.SAFETY_NUMBER_CHANGED), Origin(token = null, memberId, now))
+    }
+
+    /** Has the server send the whole address book once more, as it does to a new device. */
+    suspend fun forgetRevision() {
+        counters.remove(ADDRESS_BOOK)
+        counters.remove(PHONE_ADDRESS_BOOK)
     }
 
     private fun lookUpLater(memberIds: List<String>) = scope.launch {
@@ -141,23 +157,36 @@ class ContactService(
 
     private suspend fun apply(update: AddressBookUpdate) {
         val revision = counters.get(ADDRESS_BOOK) ?: 0
-        if (update.appliesTo(revision)) {
+        // The first address book of a linked device is a [PhoneAddressBook], so the revisions here start anywhere.
+        val isApplicable = if (account.isLinked) update.revision > revision else update.appliesTo(revision)
+        if (isApplicable) {
             database.withTransaction {
-                val people = update.saved.filter { it.memberId.isNotEmpty() }
-                contacts.put(
-                    people.map {
-                        val known = contacts.find(it.memberId) ?: Contact(it.memberId)
-                        known.copy(phone = "+" + it.phone.removePrefix("+"), savedName = it.name, photoId = it.photoId ?: known.photoId)
-                    },
-                )
+                save(update.saved)
                 counters.put(Counter(ADDRESS_BOOK, update.revision))
             }
         }
         client.send(addressBookUpdateAck(account.credentials.udid, update.token, maxOf(revision, update.revision)))
     }
 
-    private companion object {
-        const val ADDRESS_BOOK = "address book"
+    private suspend fun save(entries: List<AddressBookEntry>) {
+        // On a linked device they come from the other phone, but a name that was saved on this one goes first.
+        val ownNames = if (account.isLinked) addressBook.read(account.country) else emptyMap()
+        database.withTransaction {
+            contacts.put(
+                entries.filter { it.memberId.isNotEmpty() }.map {
+                    val known = contacts.find(it.memberId) ?: Contact(it.memberId)
+                    val phone = "+" + it.phone.removePrefix("+")
+                    known.copy(phone = phone, savedName = ownNames[phone] ?: it.name, photoId = it.photoId ?: known.photoId)
+                },
+            )
+        }
+    }
+
+    companion object {
+        private const val ADDRESS_BOOK = "address book"
+
+        /** Counts the address books that the phone of a linked device has shared. */
+        const val PHONE_ADDRESS_BOOK = "phone address book"
     }
 }
 

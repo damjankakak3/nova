@@ -26,4 +26,12 @@
     <string name="too_many_attempts">Túl sok próbálkozás. Próbáld később.</string>
     <string name="sign_in_failed">Nem sikerült a bejelentkezés.</string>
     <string name="no_connection">Nincs kapcsolat.</string>
+    <string name="link_with_code">Összekapcsolás QR-kóddal</string>
+    <string name="link_with_code_hint">A másik telefonon is bejelentkezve marad a Viber.</string>
+    <string name="link_again_hint">A csevegések megmaradnak, és a másik telefonon is bejelentkezve marad a Viber.</string>
+    <string name="scan_this_code">Olvasd be a kódot a másik telefonon a Viberrel: Továbbiak &gt; QR-kód-olvasó</string>
+    <string name="code_scanned">Beolvasva. Hagyd nyitva a Vibert a másik telefonon.</string>
+    <string name="new_code">Új kód</string>
+    <string name="other_account">A telefonon lévő csevegések egy másik fiókhoz tartoznak. Előbb jelentkezz ki.</string>
+    <string name="sign_in_with_number">Bejelentkezés telefonszámmal</string>
 </resources>

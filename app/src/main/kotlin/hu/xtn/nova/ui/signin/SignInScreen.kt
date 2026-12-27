@@ -24,10 +24,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +67,8 @@ fun SignInScreen() {
     val context = LocalContext.current
     val viewModel = viewModel { SignInViewModel(context.container, Country.ofPhone(context), context.applicationContext) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var isLinking by rememberSaveable { mutableStateOf(false) }
+    if (isLinking) return LinkScreen(onBack = { isLinking = false })
     Surface(color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -72,14 +77,14 @@ fun SignInScreen() {
         ) {
             Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 val request = state.codeRequest
-                if (request == null) PhoneStep(state, viewModel) else CodeStep(state, request, viewModel)
+                if (request == null) PhoneStep(state, viewModel, onLink = { isLinking = true }) else CodeStep(state, request, viewModel)
             }
         }
     }
 }
 
 @Composable
-private fun PhoneStep(state: SignInState, viewModel: SignInViewModel) {
+private fun PhoneStep(state: SignInState, viewModel: SignInViewModel, onLink: () -> Unit) {
     val context = LocalContext.current
     var isChoosingCountry by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
@@ -117,6 +122,15 @@ private fun PhoneStep(state: SignInState, viewModel: SignInViewModel) {
     }
     ErrorText(state)
     ContinueButton(state) { viewModel.requestCode() }
+    OutlinedButton(onLink, Modifier.fillMaxWidth().height(52.dp), enabled = !state.isBusy) {
+        Icon(Icons.Rounded.QrCode2, null, Modifier.size(20.dp))
+        Text(stringResource(R.string.link_with_code), Modifier.padding(start = 8.dp))
+    }
+    Text(
+        stringResource(R.string.link_with_code_hint),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
     TextButton({ picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !state.isBusy) {
         Text(stringResource(R.string.open_backup))
     }

@@ -27,6 +27,16 @@ class SessionFileTest {
     }
 
     @Test
+    fun `remembers whether the device is linked`() {
+        val credentials = DeviceCredentials(ByteArray(20), ByteArray(32), "member")
+        for (isLinked in listOf(true, false)) {
+            val original = SessionFile(credentials, DeviceKeys.generate(), emptyList(), isLinked)
+            val bytes = ByteArrayOutputStream().also(original::write).toByteArray()
+            assertEquals(isLinked, SessionFile.read(bytes.inputStream()).isLinked)
+        }
+    }
+
+    @Test
     fun `refuses other files`() {
         assertThrows<IOException> { SessionFile.read("not a zip".byteInputStream()) }
     }

@@ -11,6 +11,7 @@ import hu.xtn.nova.protocol.e2e.DeviceKeys
 import hu.xtn.nova.protocol.e2e.PreKey
 import hu.xtn.nova.protocol.transport.DeviceCredentials
 import hu.xtn.nova.protocol.transport.DeviceProfile
+import hu.xtn.nova.protocol.transport.DeviceRole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,26 +36,38 @@ class Account(
 ) {
     val memberId: String get() = credentials.memberId
 
+    /** Whether the account belongs to another phone, which this one is linked to like a computer. */
+    val isLinked: Boolean get() = profile.role == DeviceRole.LINKED
+
     /** Everything about the account, with its secret keys. */
     fun encode(): ByteArray = Json.encodeToString(toStored()).toByteArray()
 
     companion object {
         fun decode(encoded: ByteArray): Account = Json.decodeFromString<StoredAccount>(String(encoded)).toAccount()
 
-        /** An account that this phone has just been registered for, or that was moved to it with its [keys]. */
-        fun create(credentials: DeviceCredentials, country: String, keys: DeviceKeys = DeviceKeys.generate()) = Account(
-            credentials,
-            DeviceProfile(
-                model = Build.MODEL,
-                osVersion = Build.VERSION.RELEASE,
-                sessionId = UUID.randomUUID().toString(),
-                identityKey = keys.identity.public,
-                fallbackKey = keys.fallback.key.public,
-                fallbackRatchetKey = keys.fallback.ratchet.public,
-            ),
-            keys,
-            country,
-        )
+        /** What the other phone calls this one in its list of linked devices. */
+        val LINKED_NAME = "Nova ${Build.MODEL}"
+
+        /** An account that this phone has just been registered for or linked to, or that was moved to it with its [keys]. */
+        fun create(
+            credentials: DeviceCredentials,
+            country: String,
+            keys: DeviceKeys = DeviceKeys.generate(),
+            isLinked: Boolean = false,
+        ): Account {
+            val fallback = keys.fallback
+            val profile =
+                if (isLinked) DeviceProfile.linked(LINKED_NAME, keys.identity.public, fallback.key.public, fallback.ratchet.public)
+                else DeviceProfile(
+                    model = Build.MODEL,
+                    osVersion = Build.VERSION.RELEASE,
+                    sessionId = UUID.randomUUID().toString(),
+                    identityKey = keys.identity.public,
+                    fallbackKey = fallback.key.public,
+                    fallbackRatchetKey = fallback.ratchet.public,
+                )
+            return Account(credentials, profile, keys, country)
+        }
     }
 }
 
@@ -118,6 +131,7 @@ private class StoredAccount(
     val identityKey: String,
     val fallbackKey: String,
     val fallbackRatchetKey: String,
+    val isLinked: Boolean = false,
 ) {
     fun toAccount(): Account {
         val keys = DeviceKeys(
@@ -126,7 +140,10 @@ private class StoredAccount(
         )
         return Account(
             DeviceCredentials(udid.decode(), deviceKey.decode(), memberId),
-            DeviceProfile(model, osVersion, sessionId, keys.identity.public, keys.fallback.key.public, keys.fallback.ratchet.public),
+            DeviceProfile(
+                model, osVersion, sessionId, keys.identity.public, keys.fallback.key.public, keys.fallback.ratchet.public,
+                if (isLinked) DeviceRole.LINKED else DeviceRole.PHONE,
+            ),
             keys, country,
         )
     }
@@ -143,6 +160,7 @@ private fun Account.toStored() = StoredAccount(
     identityKey = keys.identity.private.encode(),
     fallbackKey = keys.fallback.key.private.encode(),
     fallbackRatchetKey = keys.fallback.ratchet.private.encode(),
+    isLinked = isLinked,
 )
 
 private fun ByteArray.encode() = Base64.encodeToString(this, Base64.NO_WRAP)

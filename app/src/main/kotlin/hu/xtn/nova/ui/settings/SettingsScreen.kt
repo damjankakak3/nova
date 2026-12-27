@@ -151,5 +151,5 @@ private fun AccountSection(session: AccountSession, onSignOut: () -> Unit) {
 
 private suspend fun AccountSession.export(open: () -> OutputStream?) {
     val preKeys = database.keys().allPreKeys().map { it.toPreKey() }
-    open()?.let { SessionFile(account.credentials, account.keys, preKeys).write(it) }
+    open()?.let { SessionFile(account.credentials, account.keys, preKeys, account.isLinked).write(it) }
 }
